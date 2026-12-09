@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="az" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dinoqram Web</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+
+  <div id="auth-screen" class="auth-container">
+    <div class="auth-card">
+      <div class="dino-logo">🦖</div>
+      <h1>Dinoqram</h1>
+      <p>Sürətli, əyləncəli və tarixdən əvvəlki qədər güclü mesajlaşma</p>
+
+      <input type="text" id="username-input" placeholder="Adınız və ya ləqəbiniz..." maxlength="20" />
+
+      <div class="dino-picker">
+        <span>Dinozavrını seç:</span>
+        <div class="dino-options" id="dino-options">
+          <button type="button" class="dino-btn active" data-dino="🦖">🦖</button>
+          <button type="button" class="dino-btn" data-dino="🦕">🦕</button>
+          <button type="button" class="dino-btn" data-dino="🐉">🐉</button>
+          <button type="button" class="dino-btn" data-dino="🐊">🐊</button>
+        </div>
+      </div>
+
+      <button id="join-btn" class="primary-btn">Dinoqrama Daxil Ol</button>
+    </div>
+  </div>
+
+  <div id="app-screen" class="app-container hidden">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <button id="menu-btn" class="icon-btn" title="Tema dəyiş"><i class="fas fa-moon"></i></button>
+        <div class="search-box">
+          <i class="fas fa-search"></i>
+          <input type="text" id="search-input" placeholder="Axtar..." />
+        </div>
+      </div>
+
+      <div class="mood-bar">
+        <span id="my-profile-badge">🦖 İstifadəçi</span>
+        <select id="mood-select" title="Əhval-ruhiyyə">
+          <option value="🟢 Onlayn">🟢 Onlayn</option>
+          <option value="💻 Kod yazır">💻 Kod yazır</option>
+          <option value="☕ Kofe içir">☕ Kofe içir</option>
+          <option value="🦖 Ovda">🦖 Ovda</option>
+        </select>
+      </div>
+
+      <div class="chat-list" id="chat-list">
+        <div class="chat-item active" data-room="general">
+          <div class="avatar" style="background: #2b5278;">🌍</div>
+          <div class="chat-info">
+            <div class="chat-top">
+              <span class="chat-name">Ümumi Dino Çat</span>
+              <span class="chat-time">İndi</span>
+            </div>
+            <div class="chat-preview">Hamı buradadır! /zar və ya /roar yoxla</div>
+          </div>
+        </div>
+
+        <div class="chat-item" data-room="games">
+          <div class="avatar" style="background: #6c5ce7;">🎮</div>
+          <div class="chat-info">
+            <div class="chat-top">
+              <span class="chat-name">Oyun və Əyləncə Otağı</span>
+              <span class="chat-time">Aktiv</span>
+            </div>
+            <div class="chat-preview">/zar, /qepik əmrləri burada işləyir</div>
+          </div>
+        </div>
+
+        <div class="chat-item" data-room="secret">
+          <div class="avatar" style="background: #d63031;">🕵️</div>
+          <div class="chat-info">
+            <div class="chat-top">
+              <span class="chat-name">Gizli Bunkerlər</span>
+              <span class="chat-time">🔒</span>
+            </div>
+            <div class="chat-preview">10 saniyəlik silinən mesajlar</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="chat-area">
+      <header class="chat-header">
+        <div class="header-left">
+          <div class="avatar" id="room-avatar">🌍</div>
+          <div>
+            <h3 id="room-title">Ümumi Dino Çat</h3>
+            <span class="subtitle" id="room-subtitle">Canlı bağlantı aktivdir • Əmrlər: /roar, /zar, /qepik</span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="roar-btn" class="icon-btn roar-trigger" title="Dino Nəriltisi Göndər!">🦖</button>
+          <button id="timer-toggle" class="icon-btn" title="10 saniyəlik gizli mesaj rejimi"><i class="fas fa-stopwatch"></i></button>
+        </div>
+      </header>
+
+      <div class="messages-box" id="messages-box">
+        <div class="system-msg">Dinoqram-a xoş gəldiniz! Mesaj yazın və ya <b>/zar</b>, <b>/qepik</b>, <b>/roar</b> əmrlərini sınayın.</div>
+      </div>
+
+      <div id="sticker-panel" class="sticker-panel hidden">
+        <span class="sticker">🦖🔥</span>
+        <span class="sticker">🦕💤</span>
+        <span class="sticker">🚀🌕</span>
+        <span class="sticker">🎉🥳</span>
+        <span class="sticker">😂👍</span>
+        <span class="sticker">❤️✨</span>
+      </div>
+
+      <footer class="chat-input-area">
+        <button id="sticker-btn" class="icon-btn"><i class="far fa-smile"></i></button>
+        <input type="text" id="message-input" placeholder="Mesaj yazın..." autocomplete="off" />
+        <button id="send-btn" class="send-btn"><i class="fas fa-paper-plane"></i></button>
+      </footer>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
