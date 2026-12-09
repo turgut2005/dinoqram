@@ -8,22 +8,46 @@
 </head>
 <body>
 
-  <!-- QEYDİYYAT EKRANI -->
+  <!-- QEYDİYYAT VƏ GİRİŞ EKRANI -->
   <section id="auth-view" class="auth-wrap">
     <div class="auth-panel">
       <h1>Dinoqram</h1>
-      <p class="auth-sub">Gmail ünvanı və qaydalara uyğun istifadəçi adı ilə daxil olun.</p>
+      <p class="auth-sub">Gmail ünvanı və qaydalara uyğun istifadəçi adı ilə qeydiyyatdan keçin və ya daxil olun.</p>
 
-      <label for="reg-email">Gmail ünvanı</label>
-      <input type="email" id="reg-email" placeholder="ad.soyad@gmail.com" autocomplete="email" />
+      <div class="auth-tabs">
+        <button type="button" id="tab-register" class="auth-tab active">Qeydiyyat</button>
+        <button type="button" id="tab-login" class="auth-tab">Giriş</button>
+      </div>
 
-      <label for="reg-username">İstifadəçi adı</label>
-      <input type="text" id="reg-username" placeholder="meselen_istifadeci1" maxlength="20" autocomplete="username" />
-      <small class="hint">3–20 simvol: kiçik hərf (a-z) ilə başlamalıdır, yalnız a-z, 0-9 və alt xətt (_) ola bilər.</small>
+      <!-- QEYDİYYAT FORMU -->
+      <div id="register-form">
+        <label for="reg-email">Gmail ünvanı</label>
+        <input type="email" id="reg-email" placeholder="ad.soyad@gmail.com" autocomplete="email" />
 
-      <div id="auth-error" class="error-box hidden"></div>
+        <label for="reg-username">İstifadəçi adı</label>
+        <input type="text" id="reg-username" placeholder="meselen_istifadeci1" maxlength="20" autocomplete="username" />
+        <small class="hint">3–20 simvol: kiçik hərf (a-z) ilə başlamalıdır, yalnız a-z, 0-9 və alt xətt (_) ola bilər.</small>
 
-      <button type="button" id="register-btn" class="btn-chameleon">Dinoqrama Daxil Ol</button>
+        <label for="reg-password">Şifrə</label>
+        <input type="password" id="reg-password" placeholder="Minimum 6 simvol" autocomplete="new-password" />
+
+        <div id="auth-error" class="error-box hidden"></div>
+
+        <button type="button" id="register-btn" class="btn-chameleon">Qeydiyyatdan Keç və Daxil Ol</button>
+      </div>
+
+      <!-- GİRİŞ FORMU -->
+      <div id="login-form" class="hidden">
+        <label for="login-identifier">Gmail ünvanı və ya istifadəçi adı</label>
+        <input type="text" id="login-identifier" placeholder="ad.soyad@gmail.com və ya istifadeci1" autocomplete="username" />
+
+        <label for="login-password">Şifrə</label>
+        <input type="password" id="login-password" placeholder="Şifrənizi daxil edin" autocomplete="current-password" />
+
+        <div id="login-error" class="error-box hidden"></div>
+
+        <button type="button" id="login-btn" class="btn-chameleon">Dinoqrama Daxil Ol</button>
+      </div>
     </div>
   </section>
 
