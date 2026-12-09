@@ -12,147 +12,588 @@ if (firebaseConfig.apiKey && firebaseConfig.databaseURL) {
   db = getDatabase(app);
 }
 
-let currentUser = { name: "Qonaq", dino: "🦖", mood: "🟢 Onlayn" };
-let currentRoom = "general";
-let isSelfDestruct = false;
+const OWNER_DINOGRAM_USERNAME = "turgut2005";
 
-const authScreen = document.getElementById("auth-screen");
-const appScreen = document.getElementById("app-screen");
-const usernameInput = document.getElementById("username-input");
-const joinBtn = document.getElementById("join-btn");
-const messagesBox = document.getElementById("messages-box");
-const messageInput = document.getElementById("message-input");
-const sendBtn = document.getElementById("send-btn");
+const DINO_FACTS = [
+  "T-Rex-in dişləmə gücü ən böyük müasir yırtıcılardan dəfələrlə çox olub.",
+  "Bəzi dinozavr növlərinin dərisində lələk quruluşları aşkar edilib.",
+  "Steqozavrın bədəni böyük olsa da, beyni olduqca kiçik idi."
+];
 
-document.querySelectorAll(".dino-btn").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".dino-btn").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    currentUser.dino = btn.dataset.dino;
-  });
-});
+const EMOJI_LIST = [
+  "😀", "😂", "😍", "🤩", "😎", "🥳", "👍", "👏",
+  "🙏", "🔥", "❤️", "💚", "💙", "⚡", "🎉", "📍",
+  "📷", "🎥", "💬", "✨"
+];
 
-joinBtn.addEventListener("click", () => {
-  const name = usernameInput.value.trim();
-  if (!name) return alert("Zəhmət olmasa adınızı yazın!");
-  currentUser.name = name;
-  document.getElementById("my-profile-badge").textContent = `${currentUser.dino} ${currentUser.name}`;
-  authScreen.classList.add("hidden");
-  appScreen.classList.remove("hidden");
-  loadRoomMessages(currentRoom);
-});
+const state = {
+  user: null,
+  plan: "free", // "free" | "pro2" | "ultra5"
+  mood: "Onlayn",
+  isSelfDestruct: false,
+  activeRoomId: "general",
+  loadedListeners: {},
+  rooms: [
+    { id: "general", title: "Ümumi Çat", kind: "chat", owner: null, preview: "Ümumi mesajlaşma otağı", time: "Aktiv" },
+    { id: "games", title: "Oyun Otağı", kind: "chat", owner: null, preview: "Əmrlər: /zar, /qepik, /sual", time: "Aktiv" },
+    { id: "secret", title: "Gizli Otaq", kind: "chat", owner: null, preview: "10 saniyəlik müvəqqəti mesajlar", time: "10s" }
+  ],
+  messages: {
+    general: [],
+    games: [],
+    secret: []
+  },
+  statuses: []
+};
 
-document.getElementById("menu-btn").addEventListener("click", () => {
-  const html = document.documentElement;
-  const isDark = html.getAttribute("data-theme") === "dark";
-  html.setAttribute("data-theme", isDark ? "light" : "dark");
-});
+function nowTime() {
+  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
 
-const timerBtn = document.getElementById("timer-toggle");
-timerBtn.addEventListener("click", () => {
-  isSelfDestruct = !isSelfDestruct;
-  timerBtn.classList.toggle("active-timer", isSelfDestruct);
-});
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
 
-document.getElementById("sticker-btn").addEventListener("click", () => {
-  document.getElementById("sticker-panel").classList.toggle("hidden");
-});
+function getBadgeHtml(badgeType) {
+  if (badgeType === "pro2") {
+    return '<span class="tick-red" title="Aylıq $2 Abunəlik">&#10003;</span>';
+  }
+  if (badgeType === "ultra5") {
+    return '<span class="tick-chameleon" title="Aylıq $5 Xamilyon Abunəlik">&#10003;</span>';
+  }
+  return "";
+}
 
-document.querySelectorAll(".sticker").forEach(st => {
-  st.addEventListener("click", () => {
-    sendMessage(st.textContent, true);
-    document.getElementById("sticker-panel").classList.add("hidden");
-  });
-});
+function validateRegistration(email, username) {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanUser = username.trim();
 
-document.getElementById("roar-btn").addEventListener("click", () => {
-  sendMessage("/roar");
-});
-
-document.querySelectorAll(".chat-item").forEach(item => {
-  item.addEventListener("click", () => {
-    document.querySelectorAll(".chat-item").forEach(i => i.classList.remove("active"));
-    item.classList.add("active");
-    currentRoom = item.dataset.room;
-    document.getElementById("room-title").textContent = item.querySelector(".chat-name").textContent;
-    document.getElementById("room-avatar").textContent = item.querySelector(".avatar").textContent;
-    loadRoomMessages(currentRoom);
-  });
-});
-
-function sendMessage(customText = null, isSticker = false) {
-  let text = customText ?? messageInput.value.trim();
-  if (!text) return;
-
-  if (text === "/zar") {
-    const dice = Math.floor(Math.random() * 6) + 1;
-    text = `🎲 Zər atdı və nəticə: **${dice}** düşdü!`;
-  } else if (text === "/qepik") {
-    const coin = Math.random() > 0.5 ? "Yazı (Rəqəm)" : "Tura (Gerb)";
-    text = `🪙 Qəpik atdı: **${coin}**!`;
-  } else if (text === "/roar") {
-    text = `🦖 ROOOOAAAR! (${currentUser.name} nərildədi!)`;
-    triggerShake();
+  const gmailRegex = /^[a-z0-9._%+-]+@gmail\.com$/;
+  if (!gmailRegex.test(cleanEmail)) {
+    return { ok: false, error: "Yalnız düzgün @gmail.com ünvanı qəbul edilir." };
   }
 
+  const userRegex = /^[a-z][a-z0-9_]{2,19}$/;
+  if (!userRegex.test(cleanUser)) {
+    return {
+      ok: false,
+      error: "İstifadəçi adı 3–20 simvol olmalı, kiçik hərf (a-z) ilə başlamalı və yalnız a-z, 0-9, _ simvollarından ibarət olmalıdır."
+    };
+  }
+
+  return { ok: true, email: cleanEmail, username: cleanUser };
+}
+
+// QEYDİYYAT
+const registerBtn = document.getElementById("register-btn");
+const authError = document.getElementById("auth-error");
+
+registerBtn.addEventListener("click", () => {
+  const emailVal = document.getElementById("reg-email").value;
+  const userVal = document.getElementById("reg-username").value;
+  const check = validateRegistration(emailVal, userVal);
+
+  if (!check.ok) {
+    authError.textContent = check.error;
+    authError.classList.remove("hidden");
+    return;
+  }
+
+  authError.classList.add("hidden");
+  state.user = { email: check.email, username: check.username };
+
+  document.getElementById("my-avatar").textContent = check.username.slice(0, 2).toUpperCase();
+  document.getElementById("my-username-label").textContent = "@" + check.username;
+  document.getElementById("my-email-label").textContent = check.email;
+
+  document.getElementById("auth-view").classList.add("hidden");
+  document.getElementById("chat-view").classList.remove("hidden");
+
+  loadRoomMessages(state.activeRoomId);
+  renderAll();
+});
+
+// ƏHVAL-RUHİYYƏ VƏ 10 SANİYƏLİK REJİM
+const moodSelect = document.getElementById("mood-select");
+if (moodSelect) {
+  moodSelect.addEventListener("change", () => {
+    state.mood = moodSelect.value;
+    const subEl = document.getElementById("room-subtitle");
+    if (subEl && state.user) {
+      subEl.textContent = `@${state.user.username} (${state.mood}) • Əmrlər: /zar, /qepik, /sual`;
+    }
+  });
+}
+
+const timerBtn = document.getElementById("timer-toggle");
+if (timerBtn) {
+  timerBtn.addEventListener("click", () => {
+    state.isSelfDestruct = !state.isSelfDestruct;
+    timerBtn.classList.toggle("active-timer", state.isSelfDestruct);
+  });
+}
+
+// LİMİTLƏRİN HESABLANMASI
+function getUserCounts() {
+  if (!state.user) return { channels: 0, groups: 0, total: 0 };
+  const mine = state.rooms.filter(r => r.owner === state.user.username);
+  const channels = mine.filter(r => r.kind === "channel").length;
+  const groups = mine.filter(r => r.kind === "group").length;
+  return { channels, groups, total: mine.length };
+}
+
+function canCreateRoom(kind) {
+  const counts = getUserCounts();
+  if (state.plan === "free") {
+    return { ok: false, msg: "Kanal və ya qrup yaratmaq üçün aylıq $2 və ya $5 abunəlik seçin." };
+  }
+  if (state.plan === "pro2") {
+    if (counts.total >= 2) {
+      return { ok: false, msg: "Aylıq $2 planında maksimum 2 ədəd kanal/qrup yaradıla bilər." };
+    }
+    return { ok: true };
+  }
+  if (state.plan === "ultra5") {
+    if (kind === "channel" && counts.channels >= 5) {
+      return { ok: false, msg: "Aylıq $5 planında maksimum 5 ədəd kanal yaradıla bilər." };
+    }
+    if (kind === "group" && counts.groups >= 1) {
+      return { ok: false, msg: "Aylıq $5 planında maksimum 1 ədəd qrup yaradıla bilər." };
+    }
+    return { ok: true };
+  }
+  return { ok: false, msg: "Plan tapılmadı." };
+}
+
+function updateLimitBadge() {
+  const counts = getUserCounts();
+  const limitEl = document.getElementById("limit-info");
+  const badgeEl = document.getElementById("my-badge");
+
+  if (!limitEl || !badgeEl) return;
+
+  if (state.plan === "free") {
+    badgeEl.classList.add("hidden");
+    badgeEl.innerHTML = "";
+    limitEl.textContent = "Plan: Pulsuz (0 limit)";
+  } else if (state.plan === "pro2") {
+    badgeEl.classList.remove("hidden");
+    badgeEl.innerHTML = getBadgeHtml("pro2");
+    limitEl.textContent = `Plan: $2 | Yaratma: ${counts.total}/2`;
+  } else if (state.plan === "ultra5") {
+    badgeEl.classList.remove("hidden");
+    badgeEl.innerHTML = getBadgeHtml("ultra5");
+    limitEl.textContent = `Plan: $5 | Kanal: ${counts.channels}/5, Qrup: ${counts.groups}/1`;
+  }
+}
+
+// ABUNƏLİK VƏ @turgut2005 YÖNLƏNDİRMƏSİ
+const subModal = document.getElementById("sub-modal");
+const redirectNotice = document.getElementById("redirect-notice");
+
+document.getElementById("open-sub-btn").addEventListener("click", () => {
+  redirectNotice.classList.add("hidden");
+  subModal.classList.remove("hidden");
+});
+
+document.getElementById("close-sub-btn").addEventListener("click", () => {
+  subModal.classList.add("hidden");
+});
+
+document.querySelectorAll(".choose-plan-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const plan = btn.dataset.plan;
+    state.plan = plan;
+    updateLimitBadge();
+
+    const planText = plan === "pro2"
+      ? "Aylıq $2 (Qırmızı tik, 2 yaratma limiti)"
+      : "Aylıq $5 (Mavi-qırmızı xamilyon tik, 5 kanal + 1 qrup)";
+
+    const dmRoomId = "dm_" + OWNER_DINOGRAM_USERNAME;
+    if (!state.rooms.some(r => r.id === dmRoomId)) {
+      state.rooms.unshift({
+        id: dmRoomId,
+        title: "@" + OWNER_DINOGRAM_USERNAME + " (Dinoqram Hesabı)",
+        kind: "dm",
+        owner: null,
+        preview: "Abunəlik müraciəti",
+        time: nowTime()
+      });
+      state.messages[dmRoomId] = [];
+    }
+
+    const senderName = state.user ? "@" + state.user.username : "@istifadeci";
+    const senderEmail = state.user ? state.user.email : "qeydiyyatsiz@gmail.com";
+
+    const reqMsg = {
+      author: senderName,
+      badge: state.plan,
+      text: `Abunəlik müraciəti: ${planText} | İstifadəçi: ${senderName} (${senderEmail})`,
+      time: nowTime(),
+      destruct: false,
+      out: true
+    };
+
+    if (db) {
+      push(ref(db, `rooms/${dmRoomId}`), reqMsg);
+    } else {
+      state.messages[dmRoomId].push(reqMsg);
+    }
+
+    state.activeRoomId = dmRoomId;
+    loadRoomMessages(dmRoomId);
+    renderAll();
+
+    redirectNotice.innerHTML = `
+      <strong>@${OWNER_DINOGRAM_USERNAME} Dinoqram hesabına yönləndirildi.</strong><br/>
+      Seçilən plan: <strong>${planText}</strong>. Sorğunuz @${OWNER_DINOGRAM_USERNAME} söhbətinə ötürüldü.
+    `;
+    redirectNotice.classList.remove("hidden");
+  });
+});
+
+// YENİ KANAL / QRUP YARATMA
+const createModal = document.getElementById("create-modal");
+const createError = document.getElementById("create-error");
+
+document.getElementById("open-create-btn").addEventListener("click", () => {
+  createError.classList.add("hidden");
+  document.getElementById("room-title-input").value = "";
+  createModal.classList.remove("hidden");
+});
+
+document.getElementById("close-create-btn").addEventListener("click", () => {
+  createModal.classList.add("hidden");
+});
+
+document.getElementById("create-room-submit").addEventListener("click", () => {
+  const kind = document.getElementById("room-kind-select").value;
+  const title = document.getElementById("room-title-input").value.trim();
+
+  if (!title) {
+    createError.textContent = "Kanal və ya qrup adını daxil edin.";
+    createError.classList.remove("hidden");
+    return;
+  }
+
+  const check = canCreateRoom(kind);
+  if (!check.ok) {
+    createError.textContent = check.msg;
+    createError.classList.remove("hidden");
+    return;
+  }
+
+  const newId = kind + "_" + Date.now();
+  state.rooms.push({
+    id: newId,
+    title,
+    kind,
+    owner: state.user.username,
+    preview: `${kind === "channel" ? "Kanal" : "Qrup"} yaradıldı`,
+    time: nowTime()
+  });
+
+  const initMsg = {
+    author: "@" + state.user.username,
+    badge: state.plan,
+    text: `${kind === "channel" ? "Kanal" : "Qrup"} yaradıldı: ${title}`,
+    time: nowTime(),
+    destruct: false,
+    out: true
+  };
+
+  state.messages[newId] = [];
+  if (db) {
+    push(ref(db, `rooms/${newId}`), initMsg);
+  } else {
+    state.messages[newId].push(initMsg);
+  }
+
+  state.activeRoomId = newId;
+  createModal.classList.add("hidden");
+  loadRoomMessages(newId);
+  renderAll();
+});
+
+// STATUS PAYLAŞMA
+document.getElementById("post-status-btn").addEventListener("click", () => {
+  const input = document.getElementById("status-input");
+  const text = input.value.trim();
+  if (!text || !state.user) return;
+
+  state.statuses.unshift({
+    username: "@" + state.user.username,
+    badge: state.plan,
+    text,
+    time: nowTime()
+  });
+  input.value = "";
+  renderStatuses();
+});
+
+function renderStatuses() {
+  const box = document.getElementById("status-list");
+  if (!box) return;
+  if (state.statuses.length === 0) {
+    box.innerHTML = '<div class="status-card">Hələ status paylaşılmayıb.</div>';
+    return;
+  }
+  box.innerHTML = state.statuses
+    .map(st => `
+      <div class="status-card">
+        <strong>${escapeHtml(st.username)}</strong> ${getBadgeHtml(st.badge)}: ${escapeHtml(st.text)}
+      </div>
+    `)
+    .join("");
+}
+
+// SÖHBƏT SİYAHISI VƏ AXTARIŞ
+const chatSearchInput = document.getElementById("chat-search");
+if (chatSearchInput) {
+  chatSearchInput.addEventListener("input", renderChatList);
+}
+
+function renderChatList() {
+  const listEl = document.getElementById("chat-list");
+  if (!listEl) return;
+
+  const q = chatSearchInput ? chatSearchInput.value.trim().toLowerCase() : "";
+  const filtered = state.rooms.filter(r => r.title.toLowerCase().includes(q));
+
+  listEl.innerHTML = filtered
+    .map(room => {
+      const kindLabel = room.kind === "channel" ? "Kanal" : room.kind === "group" ? "Qrup" : room.kind === "dm" ? "Şəxsi hesab" : "Söhbət";
+      const activeClass = room.id === state.activeRoomId ? "active" : "";
+      const shortCode = room.title.replace(/[^A-Za-z0-9əüöğıçşƏÜÖĞIÇŞ]/g, "").slice(0, 2).toUpperCase() || "DG";
+      return `
+        <div class="chat-item ${activeClass}" data-room="${room.id}">
+          <div class="avatar">${escapeHtml(shortCode)}</div>
+          <div class="chat-info">
+            <div class="chat-top">
+              <span class="chat-name">${escapeHtml(room.title)}</span>
+              <span class="chat-time">${escapeHtml(room.time || "Aktiv")}</span>
+            </div>
+            <div class="chat-preview">${escapeHtml(room.preview || kindLabel)}</div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  listEl.querySelectorAll(".chat-item").forEach(item => {
+    item.addEventListener("click", () => {
+      state.activeRoomId = item.dataset.room;
+      loadRoomMessages(state.activeRoomId);
+      renderAll();
+    });
+  });
+}
+
+// EMOJİLƏR VƏ MESAJ GÖNDƏRMƏ
+const msgTextInput = document.getElementById("msg-text-input");
+const emojiPicker = document.getElementById("emoji-picker");
+
+function buildEmojiPicker() {
+  if (!emojiPicker || !msgTextInput) return;
+  emojiPicker.innerHTML = EMOJI_LIST
+    .map(em => `<button type="button" class="emoji-item" data-emoji="${em}">${em}</button>`)
+    .join("");
+
+  emojiPicker.querySelectorAll(".emoji-item").forEach(btn => {
+    btn.addEventListener("click", () => {
+      msgTextInput.value += btn.dataset.emoji;
+      msgTextInput.focus();
+    });
+  });
+}
+
+const emojiToggleBtn = document.getElementById("emoji-toggle-btn");
+if (emojiToggleBtn && emojiPicker) {
+  emojiToggleBtn.addEventListener("click", () => {
+    emojiPicker.classList.toggle("hidden");
+  });
+}
+
+function sendMessage(extraPayload = {}) {
+  const rawText = extraPayload.text !== undefined ? extraPayload.text : msgTextInput.value.trim();
+  const hasMedia = Boolean(extraPayload.imageUrl || extraPayload.videoUrl);
+  if (!rawText && !hasMedia) return;
+
+  let finalText = rawText;
+  if (rawText === "/zar") {
+    const dice = Math.floor(Math.random() * 6) + 1;
+    finalText = `Zər nəticəsi: ${dice}`;
+  } else if (rawText === "/qepik") {
+    const coin = Math.random() > 0.5 ? "Yazı" : "Tura";
+    finalText = `Qəpik nəticəsi: ${coin}`;
+  } else if (rawText === "/sual") {
+    const fact = DINO_FACTS[Math.floor(Math.random() * DINO_FACTS.length)];
+    finalText = `Fakt: ${fact}`;
+  }
+
+  const senderLabel = state.user ? "@" + state.user.username : "@istifadeci";
+  const destructActive = state.isSelfDestruct || state.activeRoomId === "secret";
+
   const msgData = {
-    sender: `${currentUser.dino} ${currentUser.name}`,
-    text: text,
-    time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    destruct: isSelfDestruct || currentRoom === "secret",
-    isSticker: isSticker
+    author: senderLabel,
+    badge: state.plan,
+    text: finalText,
+    imageUrl: extraPayload.imageUrl || null,
+    videoUrl: extraPayload.videoUrl || null,
+    time: nowTime(),
+    destruct: destructActive,
+    out: true
   };
 
   if (db) {
-    push(ref(db, `rooms/${currentRoom}`), msgData);
+    push(ref(db, `rooms/${state.activeRoomId}`), msgData);
   } else {
-    renderMessage(msgData, true);
+    if (!state.messages[state.activeRoomId]) state.messages[state.activeRoomId] = [];
+    state.messages[state.activeRoomId].push(msgData);
+    renderMessages();
   }
 
-  if (!customText) messageInput.value = "";
+  const roomObj = state.rooms.find(r => r.id === state.activeRoomId);
+  if (roomObj) {
+    roomObj.preview = finalText || (extraPayload.imageUrl ? "Şəkil" : "Video");
+    roomObj.time = msgData.time;
+    renderChatList();
+  }
+
+  if (extraPayload.text === undefined && msgTextInput) {
+    msgTextInput.value = "";
+  }
 }
 
-sendBtn.addEventListener("click", () => sendMessage());
-messageInput.addEventListener("keypress", (e) => {
+document.getElementById("send-msg-btn").addEventListener("click", () => sendMessage());
+msgTextInput.addEventListener("keypress", e => {
   if (e.key === "Enter") sendMessage();
 });
 
-function renderMessage(data, isMine = false) {
-  const div = document.createElement("div");
-  div.className = `message ${isMine ? "outgoing" : "incoming"}`;
-  if (data.isSticker) div.style.fontSize = "38px";
+document.getElementById("image-file-input").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  sendMessage({ text: "Şəkil göndərildi", imageUrl: url });
+  e.target.value = "";
+});
 
-  div.innerHTML = `
-    ${!isMine ? `<div class="msg-sender">${data.sender}</div>` : ""}
-    <div>${data.text}</div>
-    <div class="msg-meta">${data.destruct ? "⏳ 10s • " : ""}${data.time} ✓✓</div>
-  `;
+document.getElementById("video-file-input").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  sendMessage({ text: "Video göndərildi", videoUrl: url });
+  e.target.value = "";
+});
 
-  messagesBox.appendChild(div);
-  messagesBox.scrollTop = messagesBox.scrollHeight;
-
-  if (data.text.includes("ROOOOAAAR")) triggerShake();
-
-  if (data.destruct) {
-    setTimeout(() => {
-      div.style.opacity = "0";
-      setTimeout(() => div.remove(), 400);
-    }, 10000);
+document.getElementById("location-btn").addEventListener("click", () => {
+  if (!navigator.geolocation) {
+    sendMessage({ text: "Məkan: Brauzer geolokasiyanı dəstəkləmir." });
+    return;
   }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const lat = pos.coords.latitude.toFixed(5);
+      const lon = pos.coords.longitude.toFixed(5);
+      sendMessage({ text: `Məkan: ${lat}, ${lon} (https://maps.google.com/?q=${lat},${lon})` });
+    },
+    () => {
+      sendMessage({ text: "Məkan icazəsi verilmədi." });
+    }
+  );
+});
+
+function renderMessages() {
+  const room = state.rooms.find(r => r.id === state.activeRoomId) || state.rooms[0];
+  const titleEl = document.getElementById("room-title");
+  const avatarEl = document.getElementById("room-avatar");
+  const typeEl = document.getElementById("active-room-type");
+  const list = document.getElementById("messages-list");
+
+  if (!titleEl || !list) return;
+
+  titleEl.textContent = room.title;
+  if (avatarEl) {
+    avatarEl.textContent = room.title.replace(/[^A-Za-z0-9əüöğıçşƏÜÖĞIÇŞ]/g, "").slice(0, 2).toUpperCase() || "DG";
+  }
+  if (typeEl) {
+    typeEl.textContent =
+      room.kind === "channel" ? "Kanal" : room.kind === "group" ? "Qrup" : room.kind === "dm" ? "Dinoqram Hesabı" : "Söhbət";
+  }
+
+  const msgs = state.messages[room.id] || [];
+  if (msgs.length === 0) {
+    list.innerHTML = '<div class="system-msg">Söhbət otağı hazırdır. Mesaj, şəkil, video, məkan və ya emoji göndərə bilərsiniz.</div>';
+    return;
+  }
+
+  list.innerHTML = msgs
+    .map(m => {
+      const sideClass = m.out ? "out" : "in";
+      const imgHtml = m.imageUrl
+        ? `<img class="msg-media" src="${escapeHtml(m.imageUrl)}" alt="Göndərilən şəkil" />`
+        : "";
+      const vidHtml = m.videoUrl
+        ? `<video class="msg-media" src="${escapeHtml(m.videoUrl)}" controls></video>`
+        : "";
+
+      return `
+        <div class="msg-bubble ${sideClass}">
+          <div class="msg-author">
+            <span>${escapeHtml(m.author)}</span>
+            ${getBadgeHtml(m.badge)}
+          </div>
+          ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
+          ${imgHtml}
+          ${vidHtml}
+          <div class="msg-time">${m.destruct ? "10s • " : ""}${escapeHtml(m.time)}</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  list.scrollTop = list.scrollHeight;
+
+  msgs.forEach(m => {
+    if (m.destruct) {
+      setTimeout(() => {
+        const idx = (state.messages[room.id] || []).indexOf(m);
+        if (idx !== -1) {
+          state.messages[room.id].splice(idx, 1);
+          renderMessages();
+        }
+      }, 10000);
+    }
+  });
 }
 
-function loadRoomMessages(room) {
-  messagesBox.innerHTML = `<div class="system-msg">Otaq: ${room.toUpperCase()} — Söhbət başladı</div>`;
-  if (db) {
-    onChildAdded(ref(db, `rooms/${room}`), (snapshot) => {
+function loadRoomMessages(roomId) {
+  if (!state.messages[roomId]) state.messages[roomId] = [];
+  if (db && !state.loadedListeners[roomId]) {
+    state.loadedListeners[roomId] = true;
+    onChildAdded(ref(db, `rooms/${roomId}`), snapshot => {
       const data = snapshot.val();
-      const isMine = data.sender === `${currentUser.dino} ${currentUser.name}`;
-      renderMessage(data, isMine);
+      if (!data) return;
+      const mine = state.user && data.author === "@" + state.user.username;
+      state.messages[roomId].push({ ...data, out: Boolean(mine) });
+      if (state.activeRoomId === roomId) {
+        renderMessages();
+      }
     });
   }
+  renderMessages();
 }
 
-function triggerShake() {
-  appScreen.classList.add("shake-screen");
-  setTimeout(() => appScreen.classList.remove("shake-screen"), 500);
+function renderAll() {
+  updateLimitBadge();
+  renderStatuses();
+  renderChatList();
+  renderMessages();
 }
+
+buildEmojiPicker();
