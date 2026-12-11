@@ -415,7 +415,7 @@ function liveApi() {
     },
     async signOut() { await db.auth.signOut(); db.removeAllChannels(); },
     async profile(id) { return ok(await db.from("profiles").select("*").eq("id", id).single()); },
-    async search(q) { q = clean(q); return ok(await db.from("profiles").select("*").neq("id", uid).or(`username.ilike.%${q}%,name.ilike.%${q}%,code.ilike.%${q}%`).order("verified_until", {ascending: false, nullsFirst: false}).limit(40)); },
+   async search(q) { const exact = String(q || "").trim().replace(/^@/, "").toLowerCase(); if (!exact) return []; return ok(await db.from("profiles").select("*").neq("id", uid).eq("username", exact).order("verified_until", {ascending: false, nullsFirst: false}).limit(1)); },
     async follow(id, on) { ok(on ? await db.from("follows").insert({follower_id: uid, following_id: id}) : await db.from("follows").delete().eq("follower_id", uid).eq("following_id", id)); },
     async followInfo(id) {
       const c = async col => (await db.from("follows").select("*", {count: "exact", head: true}).eq(col, id)).count || 0;
@@ -576,21 +576,33 @@ const V = {
     },
     refresh() { loadChats(); loadStatuses(); }
   },
-  search: {
+search: {
     head: () => `<h1>Axtar</h1>${themeBtn()}`,
     draw(m) {
       if (!$("#res", m)) {
-        m.innerHTML = `<div class="sbar" style="margin-top:12px">${ic("search")}<input id="q" placeholder="Ad, @istifadəçi adı və ya hesab kodu" autocomplete="off"></div><div id="res"></div>`;
-        let t, tok = 0; $("#q", m).addEventListener("input", e => { clearTimeout(t); t = setTimeout(async () => { const v = e.target.value.trim().replace(/^@/, "").toLowerCase(), k = ++tok; try { const r = await api.search(v); if (k !== tok) return; r.forEach(cacheP); V.search.res(r, v); } catch (er) { toast("Xəta: " + er.message); } }, 250); });
+        m.innerHTML = `<div class="sbar" style="margin-top:12px">${ic("search")}<input id="q" placeholder="Dəqiq @istifadəçi adını yazın" autocomplete="off"></div><div id="res"></div>`;
+        let t, tok = 0;
+        $("#q", m).addEventListener("input", e => {
+          clearTimeout(t);
+          const v = e.target.value.trim().replace(/^@/, "").toLowerCase();
+          if (!v) { tok++; V.search.res([], ""); return; }
+          t = setTimeout(async () => {
+            const k = ++tok;
+            try { const r = await api.search(v); if (k !== tok) return; r.forEach(cacheP); V.search.res(r, v); }
+            catch (er) { toast("Xəta: " + er.message); }
+          }, 250);
+        });
       }
-      V.search.res(S.recent, "");
+      const cur = ($("#q")?.value || "").trim().replace(/^@/, "").toLowerCase();
+      V.search.res([], cur);
     },
     res(list, q) {
       const b = $("#res"); if (!b) return;
-      if (!list) { b.innerHTML = Array.from({length: 5}, () => `<div class="srow"><div class="skel c"></div><div class="grow"><div class="skel l" style="width:40%"></div><div class="skel l" style="width:65%"></div></div></div>`).join(""); return; }
-      b.innerHTML = list.map(u => `<button class="row" data-go="user/${esc(u.id)}">${avw(u)}<div class="grow"><div class="name">${esc(u.name || u.username)}${tick(u)}</div><div class="sub">@${esc(u.username)} · ${esc(u.code)}</div></div></button>`).join("") || `<div class="empty"><div class="eb">🔍</div>Heç kim tapılmadı</div>`;
+      if (!q) { b.innerHTML = `<div class="empty"><div class="eb">🔎</div>İstifadəçini tapmaq üçün dəqiq istifadəçi adını yazın</div>`; return; }
+      if (!list) { b.innerHTML = Array.from({length: 3}, () => `<div class="srow"><div class="skel c"></div><div class="grow"><div class="skel l" style="width:40%"></div><div class="skel l" style="width:65%"></div></div></div>`).join(""); return; }
+      b.innerHTML = list.map(u => `<button class="row" data-go="user/${esc(u.id)}">${avw(u)}<div class="grow"><div class="name">${esc(u.name || u.username)}${tick(u)}</div><div class="sub">@${esc(u.username)} · ${esc(u.code)}</div></div></button>`).join("") || `<div class="empty"><div class="eb">🔍</div>Bu istifadəçi adı ilə hesab tapılmadı</div>`;
     },
-    async refresh() { try { const r = await api.search(""); r.forEach(cacheP); S.recent = r; if (tab === "search" && !($("#q")?.value)) V.search.res(r, ""); } catch (e) {} }
+    refresh() {}
   },
   premium: {
     head: () => `<h1>Yaşıl tik</h1>${themeBtn()}`,
