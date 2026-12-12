@@ -1035,16 +1035,258 @@ function openStatus(uid) {
 }
 
 /* ===== Ayarlar ===== */
+/* ===== Dillər (AZ, UZ, TR, EN, RU, DE) ===== */
+const LANGS = [
+  ["az", "Azərbaycan"],
+  ["uz", "Oʻzbekcha"],
+  ["tr", "Türkçe"],
+  ["en", "English"],
+  ["ru", "Русский"],
+  ["de", "Deutsch"]
+];
+const I18N = {
+  az: {
+    settingsTitle: "Görünüş və ayarlar",
+    language: "Dil",
+    theme: "Mövzu",
+    auto: "Avto",
+    light: "Açıq",
+    dark: "Tünd",
+    color: "Rəng",
+    wallOn: "Söhbət fonu: var",
+    wallOff: "yoxdur",
+    soundOn: "Səs: açıq",
+    soundOff: "söndürülü",
+    done: "Hazırdır",
+    search: "Axtar",
+    searchPh: "Dəqiq @istifadəçi adını yazın",
+    searchHint: "İstifadəçini tapmaq üçün dəqiq istifadəçi adını yazın",
+    searchEmpty: "Bu istifadəçi adı ilə hesab tapılmadı",
+    profile: "Profil",
+    editProfile: "Profili redaktə et",
+    adminPanel: "Admin paneli",
+    logout: "Çıxış",
+    messagePh: "Mesaj",
+    sendMsg: "Mesaj yaz",
+    call: "Zəng",
+    video: "Video",
+    follow: "İzlə",
+    unfollow: "İzləməni dayandır",
+    followers: "izləyici",
+    following: "izləyir",
+    online: "onlayn",
+    typing: "yazır",
+    noMessages: "Hələ mesaj yoxdur.<br>İlk mesajı siz yazın",
+    copied: "Kopyalandı",
+    codeCopied: "Kod kopyalandı"
+  },
+  uz: {
+    settingsTitle: "Koʻrinish va sozlamalar",
+    language: "Til",
+    theme: "Mavzu",
+    auto: "Avto",
+    light: "Yorugʻ",
+    dark: "Tungi",
+    color: "Rang",
+    wallOn: "Suhbat foni: bor",
+    wallOff: "yoʻq",
+    soundOn: "Ovoz: yoqilgan",
+    soundOff: "oʻchirilgan",
+    done: "Tayyor",
+    search: "Qidiruv",
+    searchPh: "Aniq @foydalanuvchi nomini yozing",
+    searchHint: "Foydalanuvchini topish uchun aniq foydalanuvchi nomini kiriting",
+    searchEmpty: "Bu foydalanuvchi nomi bilan hisob topilmadi",
+    profile: "Profil",
+    editProfile: "Profilni tahrirlash",
+    adminPanel: "Admin paneli",
+    logout: "Chiqish",
+    messagePh: "Xabar",
+    sendMsg: "Xabar yozish",
+    call: "Qoʻngʻiroq",
+    video: "Video",
+    follow: "Kuzatish",
+    unfollow: "Kuzatishni toʻxtatish",
+    followers: "obunachi",
+    following: "kuzatmoqda",
+    online: "onlayn",
+    typing: "yozmoqda",
+    noMessages: "Hali xabarlar yoʻq.<br>Birinchi xabarni siz yozing",
+    copied: "Nusxalandi",
+    codeCopied: "Kod nusxalandi"
+  },
+  tr: {
+    settingsTitle: "Görünüm ve ayarlar",
+    language: "Dil",
+    theme: "Tema",
+    auto: "Oto",
+    light: "Açık",
+    dark: "Koyu",
+    color: "Renk",
+    wallOn: "Sohbet arka planı: var",
+    wallOff: "yok",
+    soundOn: "Ses: açık",
+    soundOff: "kapalı",
+    done: "Tamam",
+    search: "Ara",
+    searchPh: "Tam @kullanıcı adını yazın",
+    searchHint: "Kullanıcıyı bulmak için tam kullanıcı adını yazın",
+    searchEmpty: "Bu kullanıcı adıyla hesap bulunamadı",
+    profile: "Profil",
+    editProfile: "Profili düzenle",
+    adminPanel: "Admin paneli",
+    logout: "Çıkış yap",
+    messagePh: "Mesaj",
+    sendMsg: "Mesaj gönder",
+    call: "Ara",
+    video: "Video",
+    follow: "Takip et",
+    unfollow: "Takibi bırak",
+    followers: "takipçi",
+    following: "takip edilen",
+    online: "çevrimiçi",
+    typing: "yazıyor",
+    noMessages: "Henüz mesaj yok.<br>İlk mesajı siz yazın",
+    copied: "Kopyalandı",
+    codeCopied: "Kod kopyalandı"
+  },
+  en: {
+    settingsTitle: "Appearance and settings",
+    language: "Language",
+    theme: "Theme",
+    auto: "Auto",
+    light: "Light",
+    dark: "Dark",
+    color: "Accent",
+    wallOn: "Chat wallpaper: on",
+    wallOff: "off",
+    soundOn: "Sound: on",
+    soundOff: "off",
+    done: "Done",
+    search: "Search",
+    searchPh: "Type exact @username",
+    searchHint: "Enter the exact username to find a user",
+    searchEmpty: "No account found with this username",
+    profile: "Profile",
+    editProfile: "Edit profile",
+    adminPanel: "Admin panel",
+    logout: "Log out",
+    messagePh: "Message",
+    sendMsg: "Send message",
+    call: "Call",
+    video: "Video",
+    follow: "Follow",
+    unfollow: "Unfollow",
+    followers: "followers",
+    following: "following",
+    online: "online",
+    typing: "typing",
+    noMessages: "No messages yet.<br>Write the first message",
+    copied: "Copied",
+    codeCopied: "Code copied"
+  },
+  ru: {
+    settingsTitle: "Оформление и настройки",
+    language: "Язык",
+    theme: "Тема",
+    auto: "Авто",
+    light: "Светлая",
+    dark: "Тёмная",
+    color: "Цвет",
+    wallOn: "Фон чата: вкл",
+    wallOff: "выкл",
+    soundOn: "Звук: вкл",
+    soundOff: "выкл",
+    done: "Готово",
+    search: "Поиск",
+    searchPh: "Введите точный @username",
+    searchHint: "Введите точное имя пользователя для поиска",
+    searchEmpty: "Аккаунт с таким именем пользователя не найден",
+    profile: "Профиль",
+    editProfile: "Редактировать профиль",
+    adminPanel: "Админ-панель",
+    logout: "Выйти",
+    messagePh: "Сообщение",
+    sendMsg: "Написать",
+    call: "Звонок",
+    video: "Видео",
+    follow: "Подписаться",
+    unfollow: "Отписаться",
+    followers: "подписчиков",
+    following: "подписок",
+    online: "в сети",
+    typing: "печатает",
+    noMessages: "Сообщений пока нет.<br>Напишите первое сообщение",
+    copied: "Скопировано",
+    codeCopied: "Код скопирован"
+  },
+  de: {
+    settingsTitle: "Darstellung und Einstellungen",
+    language: "Sprache",
+    theme: "Design",
+    auto: "Auto",
+    light: "Hell",
+    dark: "Dunkel",
+    color: "Farbe",
+    wallOn: "Chat-Hintergrund: an",
+    wallOff: "aus",
+    soundOn: "Ton: an",
+    soundOff: "aus",
+    done: "Fertig",
+    search: "Suche",
+    searchPh: "Genauen @Benutzernamen eingeben",
+    searchHint: "Geben Sie den genauen Benutzernamen ein",
+    searchEmpty: "Kein Konto mit diesem Benutzernamen gefunden",
+    profile: "Profil",
+    editProfile: "Profil bearbeiten",
+    adminPanel: "Admin-Bereich",
+    logout: "Abmelden",
+    messagePh: "Nachricht",
+    sendMsg: "Nachricht senden",
+    call: "Anruf",
+    video: "Video",
+    follow: "Folgen",
+    unfollow: "Entfolgen",
+    followers: "Follower",
+    following: "folgt",
+    online: "online",
+    typing: "schreibt",
+    noMessages: "Noch keine Nachrichten.<br>Schreiben Sie die erste Nachricht",
+    copied: "Kopiert",
+    codeCopied: "Code kopiert"
+  }
+};
+const getLang = () => {
+  const s = store("lang");
+  if (s && I18N[s]) return s;
+  const nav = (navigator.language || "az").slice(0, 2).toLowerCase();
+  return I18N[nav] ? nav : "az";
+};
+const t = key => (I18N[getLang()] && I18N[getLang()][key]) || I18N.az[key] || key;
+
+/* ===== Ayarlar ===== */
 function openSettings() {
-  const th = store("theme") || "auto", ac = store("accent") || "chameleon", wl = store("wall") !== "0", sd = store("sound") !== "0";
+  const lg = getLang(), th = store("theme") || "auto", ac = store("accent") || "chameleon", wl = store("wall") !== "0", sd = store("sound") !== "0";
   const AC = [["chameleon", "linear-gradient(135deg,#4b9b12,#a6d71c)"], ["emerald", "linear-gradient(135deg,#0e9f6e,#34d399)"], ["ocean", "linear-gradient(135deg,#1f8ad2,#5cc4f5)"], ["sunset", "linear-gradient(135deg,#e0702b,#f6b04a)"]];
-  const w = sheet(`<h3>Görünüş və ayarlar</h3><p class="sub" style="margin-bottom:6px">Mövzu</p><div class="seg" data-g="theme">${[["auto", "Avto"], ["light", "Açıq"], ["dark", "Tünd"]].map(([k, t]) => `<button data-v="${k}" class="${th === k ? "on" : ""}">${t}</button>`).join("")}</div>
-    <p class="sub" style="margin:10px 0 0">Rəng</p><div class="swatches" data-g="accent">${AC.map(([k, g]) => `<button data-v="${k}" class="${ac === k ? "on" : ""}" style="background:${g}" aria-label="${k}"></button>`).join("")}</div>
-    <div class="seg" data-g="wall"><button data-v="1" class="${wl ? "on" : ""}">Söhbət fonu: var</button><button data-v="0" class="${!wl ? "on" : ""}">yoxdur</button></div>
-    <div class="seg" data-g="sound"><button data-v="1" class="${sd ? "on" : ""}">Səs: açıq</button><button data-v="0" class="${!sd ? "on" : ""}">söndürülü</button></div><button class="btn" data-ok="1">Hazırdır</button>`);
+  const w = sheet(`<h3>${t("settingsTitle")}</h3>
+    <p class="sub" style="margin-bottom:6px">${t("language")}</p>
+    <div class="seg" data-g="lang" style="flex-wrap:wrap">${LANGS.map(([k, label]) => `<button data-v="${k}" class="${lg === k ? "on" : ""}">${label}</button>`).join("")}</div>
+    <p class="sub" style="margin:10px 0 6px">${t("theme")}</p>
+    <div class="seg" data-g="theme">${[["auto", t("auto")], ["light", t("light")], ["dark", t("dark")]].map(([k, lbl]) => `<button data-v="${k}" class="${th === k ? "on" : ""}">${lbl}</button>`).join("")}</div>
+    <p class="sub" style="margin:10px 0 0">${t("color")}</p>
+    <div class="swatches" data-g="accent">${AC.map(([k, g]) => `<button data-v="${k}" class="${ac === k ? "on" : ""}" style="background:${g}" aria-label="${k}"></button>`).join("")}</div>
+    <div class="seg" data-g="wall"><button data-v="1" class="${wl ? "on" : ""}">${t("wallOn")}</button><button data-v="0" class="${!wl ? "on" : ""}">${t("wallOff")}</button></div>
+    <div class="seg" data-g="sound"><button data-v="1" class="${sd ? "on" : ""}">${t("soundOn")}</button><button data-v="0" class="${!sd ? "on" : ""}">${t("soundOff")}</button></div>
+    <button class="btn" data-ok="1">${t("done")}</button>`);
   w.addEventListener("click", e => {
-    if (e.target.closest("[data-ok]")) return w.close(); const b = e.target.closest("[data-v]"); if (!b) return; const g = b.parentElement.dataset.g;
-    store(g, b.dataset.v); $$("[data-v]", b.parentElement).forEach(x => x.classList.toggle("on", x === b)); applyPrefs(); buzz(8); $("#hd").innerHTML = V[tab].head();
+    if (e.target.closest("[data-ok]")) return w.close();
+    const b = e.target.closest("[data-v]"); if (!b) return;
+    const g = b.parentElement.dataset.g;
+    store(g, b.dataset.v);
+    if (g === "lang") document.documentElement.lang = b.dataset.v;
+    $$("[data-v]", b.parentElement).forEach(x => x.classList.toggle("on", x === b));
+    applyPrefs(); buzz(8);
+    if ($("#hd")) $("#hd").innerHTML = V[tab].head();
   });
 }
 
