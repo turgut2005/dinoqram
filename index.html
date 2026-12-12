@@ -256,6 +256,10 @@ video.media{cursor:default}
 .cbox{display:flex;align-items:center;gap:10px;padding:10px 0}
 .pill{display:inline-block;background:var(--g);color:#fff;border-radius:10px;font-size:11px;padding:1px 7px;font-weight:700}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.pushbar{display:flex;align-items:center;gap:8px;margin:10px 14px 0;padding:10px 12px;border-radius:14px;background:var(--soft);border:1px solid var(--line);font-size:13.5px}
+.pushbar span{flex:1;line-height:1.3}
+.pushbar button{border:0;background:var(--g);color:#fff;font-weight:700;border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.pushbar button.x{background:transparent;color:var(--mut);font-size:20px;padding:0 6px;line-height:1}
 </style>
 </head>
 <body>
@@ -368,6 +372,7 @@ function demoApi() {
   const bot = (to, text) => { setTimeout(() => T[to] && T[to](), 700); setTimeout(() => { const r = full({id: ++n, sender_id: to, recipient_id: "me", body: text, kind: "text", created_at: iso(Date.now())}); M.push(r); H.insert && H.insert(r); }, 2000); };
   return {
     demo: true,
+    async pushKey() { return ""; }, async pushSave() {}, async pushDrop() {}, async pushTest() { return {sent: 0}; }, notify() {},
     async session() { return "me"; }, async signIn() {}, async signUp() {}, async signOut() { toast("Demo rejimində çıxış yoxdur"); },
     async profile(id) { await lat(); return by(id); },
     async search(q) { await lat(); return U.filter(u => u.id !== "me" && (u.username + " " + u.name + " " + u.code).toLowerCase().includes(q)).sort((x, y) => verified(y) - verified(x)); },
@@ -404,6 +409,7 @@ function liveApi() {
   const ok = r => { if (r.error) throw r.error; return r.data; };
   const clean = q => q.replace(/[^\p{L}\p{N}_ ]/gu, "");
   const upload = async (bucket, path, blob, type) => { ok(await db.storage.from(bucket).upload(path, blob, {contentType: type})); };
+  const notify = id => { try { db.functions.invoke("push", {body: {action: "send", id}}).catch(() => {}); } catch (e) {} };
   const people = async ids => ids.length ? ok(await db.from("profiles").select("*").in("id", ids)) : [];
   return {
     async session() { const {data} = await db.auth.getSession(); uid = data.session?.user.id || null; return uid; },
@@ -414,8 +420,13 @@ function liveApi() {
       if (!d.session) throw new Error("Email təsdiqi açıqdır. Supabase-də 'Confirm email' seçimini söndürün.");
     },
     async signOut() { await db.auth.signOut(); db.removeAllChannels(); },
+    async pushKey() { const r = await db.functions.invoke("push", {body: {action: "key"}}); if (r.error || !r.data || !r.data.key) throw new Error("Bildiriş funksiyası işləmir (Supabase-də push funksiyasını yoxla)"); return r.data.key; },
+    async pushSave(s) { ok(await db.rpc("save_push", {ep: s.endpoint, p: s.keys.p256dh, a: s.keys.auth})); },
+    async pushDrop(ep) { await db.rpc("drop_push", {ep}); },
+    async pushTest() { const r = await db.functions.invoke("push", {body: {action: "test"}}); if (r.error) throw new Error("Bildiriş funksiyası işləmir"); return r.data; },
+    notify,
     async profile(id) { return ok(await db.from("profiles").select("*").eq("id", id).single()); },
-   async search(q) { const exact = String(q || "").trim().replace(/^@/, "").toLowerCase(); if (!exact) return []; return ok(await db.from("profiles").select("*").neq("id", uid).eq("username", exact).order("verified_until", {ascending: false, nullsFirst: false}).limit(1)); },
+    async search(q) { q = clean(q); return ok(await db.from("profiles").select("*").neq("id", uid).or(`username.ilike.%${q}%,name.ilike.%${q}%,code.ilike.%${q}%`).order("verified_until", {ascending: false, nullsFirst: false}).limit(40)); },
     async follow(id, on) { ok(on ? await db.from("follows").insert({follower_id: uid, following_id: id}) : await db.from("follows").delete().eq("follower_id", uid).eq("following_id", id)); },
     async followInfo(id) {
       const c = async col => (await db.from("follows").select("*", {count: "exact", head: true}).eq(col, id)).count || 0;
@@ -430,14 +441,14 @@ function liveApi() {
       return [...m.values()].map(c => ({...c, user: ps.find(p => p.id === c.id)})).filter(c => c.user);
     },
     async thread(id) { return ok(await db.from("messages").select("*").or(`and(sender_id.eq.${uid},recipient_id.eq.${id}),and(sender_id.eq.${id},recipient_id.eq.${uid})`).order("created_at", {ascending: false}).limit(200)).reverse(); },
-    async send(to, body, kind = "text", replyTo = null) { return ok(await db.from("messages").insert({sender_id: uid, recipient_id: to, body, kind, reply_to: replyTo}).select().single()); },
+    async send(to, body, kind = "text", replyTo = null) { const r = ok(await db.from("messages").insert({sender_id: uid, recipient_id: to, body, kind, reply_to: replyTo}).select().single()); notify(r.id); return r; },
     async sendMedia(to, kind, file, o = {}) {
       const blob = kind === "image" ? await shrink(file, 1280) : file;
       const type = (kind === "image" ? "image/jpeg" : file.type || "application/octet-stream").split(";")[0];
       const ext = kind === "image" ? "jpg" : (type.split("/")[1] || "bin").replace(/[^a-z0-9]/g, "").replace("quicktime", "mov");
       const path = `${uid}/${to}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
       await upload("chat", path, blob, type);
-      return ok(await db.from("messages").insert({sender_id: uid, recipient_id: to, body: o.body || LABEL[kind], kind, media_path: path, reply_to: o.replyTo || null}).select().single());
+      const r = ok(await db.from("messages").insert({sender_id: uid, recipient_id: to, body: o.body || LABEL[kind], kind, media_path: path, reply_to: o.replyTo || null}).select().single()); notify(r.id); return r;
     },
     async edit(id, txt) { ok(await db.rpc("edit_message", {mid: id, txt})); },
     async del(m) { if (m.media_path) await db.storage.from("chat").remove([m.media_path]); ok(await db.from("messages").delete().eq("id", m.id)); },
@@ -556,7 +567,7 @@ const V = {
     head: () => `<h1><span class="lg">${LOGO}</span>Dinogram</h1>${themeBtn()}`,
     draw(m) {
       if (!$("#clist", m)) { m.innerHTML = `<div id="stories" class="stories"></div><div class="sbar">${ic("search")}<input id="cq" placeholder="Söhbətlərdə axtar" autocomplete="off"></div><div id="clist"></div>`; $("#cq", m).addEventListener("input", () => V.chats.list()); }
-      V.chats.stories(); V.chats.list();
+      V.chats.stories(); V.chats.list(); PUSH.bar(m);
     },
     stories() {
       const box = $("#stories"); if (!box) return; const seen = seenSet(), g = new Map();
@@ -576,33 +587,21 @@ const V = {
     },
     refresh() { loadChats(); loadStatuses(); }
   },
-search: {
+  search: {
     head: () => `<h1>Axtar</h1>${themeBtn()}`,
     draw(m) {
       if (!$("#res", m)) {
-        m.innerHTML = `<div class="sbar" style="margin-top:12px">${ic("search")}<input id="q" placeholder="Dəqiq @istifadəçi adını yazın" autocomplete="off"></div><div id="res"></div>`;
-        let t, tok = 0;
-        $("#q", m).addEventListener("input", e => {
-          clearTimeout(t);
-          const v = e.target.value.trim().replace(/^@/, "").toLowerCase();
-          if (!v) { tok++; V.search.res([], ""); return; }
-          t = setTimeout(async () => {
-            const k = ++tok;
-            try { const r = await api.search(v); if (k !== tok) return; r.forEach(cacheP); V.search.res(r, v); }
-            catch (er) { toast("Xəta: " + er.message); }
-          }, 250);
-        });
+        m.innerHTML = `<div class="sbar" style="margin-top:12px">${ic("search")}<input id="q" placeholder="Ad, @istifadəçi adı və ya hesab kodu" autocomplete="off"></div><div id="res"></div>`;
+        let t, tok = 0; $("#q", m).addEventListener("input", e => { clearTimeout(t); t = setTimeout(async () => { const v = e.target.value.trim().replace(/^@/, "").toLowerCase(), k = ++tok; try { const r = await api.search(v); if (k !== tok) return; r.forEach(cacheP); V.search.res(r, v); } catch (er) { toast("Xəta: " + er.message); } }, 250); });
       }
-      const cur = ($("#q")?.value || "").trim().replace(/^@/, "").toLowerCase();
-      V.search.res([], cur);
+      V.search.res(S.recent, "");
     },
     res(list, q) {
       const b = $("#res"); if (!b) return;
-      if (!q) { b.innerHTML = `<div class="empty"><div class="eb">🔎</div>İstifadəçini tapmaq üçün dəqiq istifadəçi adını yazın</div>`; return; }
-      if (!list) { b.innerHTML = Array.from({length: 3}, () => `<div class="srow"><div class="skel c"></div><div class="grow"><div class="skel l" style="width:40%"></div><div class="skel l" style="width:65%"></div></div></div>`).join(""); return; }
-      b.innerHTML = list.map(u => `<button class="row" data-go="user/${esc(u.id)}">${avw(u)}<div class="grow"><div class="name">${esc(u.name || u.username)}${tick(u)}</div><div class="sub">@${esc(u.username)} · ${esc(u.code)}</div></div></button>`).join("") || `<div class="empty"><div class="eb">🔍</div>Bu istifadəçi adı ilə hesab tapılmadı</div>`;
+      if (!list) { b.innerHTML = Array.from({length: 5}, () => `<div class="srow"><div class="skel c"></div><div class="grow"><div class="skel l" style="width:40%"></div><div class="skel l" style="width:65%"></div></div></div>`).join(""); return; }
+      b.innerHTML = list.map(u => `<button class="row" data-go="user/${esc(u.id)}">${avw(u)}<div class="grow"><div class="name">${esc(u.name || u.username)}${tick(u)}</div><div class="sub">@${esc(u.username)} · ${esc(u.code)}</div></div></button>`).join("") || `<div class="empty"><div class="eb">🔍</div>Heç kim tapılmadı</div>`;
     },
-    refresh() {}
+    async refresh() { try { const r = await api.search(""); r.forEach(cacheP); S.recent = r; if (tab === "search" && !($("#q")?.value)) V.search.res(r, ""); } catch (e) {} }
   },
   premium: {
     head: () => `<h1>Yaşıl tik</h1>${themeBtn()}`,
@@ -1034,6 +1033,37 @@ function openStatus(uid) {
   show();
 }
 
+/* ===== Bildirişlər (Web Push) ===== */
+const b64u = s => { const r = atob((s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+const sameKey = (a, b) => a && b && a.byteLength === b.length && new Uint8Array(a).every((v, i) => v === b[i]);
+const PUSH = {
+  can: () => !api.demo && location.protocol === "https:" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window,
+  state() { if (!this.can()) return "off"; if (Notification.permission === "denied") return "blocked"; return Notification.permission === "granted" && store("push") !== "0" ? "on" : "idle"; },
+  label() { return ({on: "🔔 Bildirişlər: aktiv (söndürmək üçün bas)", idle: "🔔 Bildirişləri aktiv et", blocked: "🔕 Bildiriş brauzerdə bloklanıb", off: "🔕 Bildiriş bu rejimdə dəstəklənmir"})[this.state()]; },
+  async reg() { const g = await navigator.serviceWorker.getRegistration(); return g || null; },
+  async sub() {
+    await navigator.serviceWorker.register("sw.js");
+    const reg = await navigator.serviceWorker.ready, key = b64u(await api.pushKey());
+    let s = await reg.pushManager.getSubscription();
+    if (s && !sameKey(s.options && s.options.applicationServerKey, key)) { await s.unsubscribe(); s = null; }
+    if (!s) { try { s = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: key}); } catch (e) { throw new Error("Bildirişi qoşmaq alınmadı: " + e.message); } }
+    await api.pushSave(s.toJSON());
+  },
+  async enable() {
+    if (!this.can()) throw new Error("Bu brauzer bildirişi dəstəkləmir");
+    if (await Notification.requestPermission() !== "granted") throw new Error("Bildirişə icazə verilmədi");
+    store("push", "1"); await this.sub();
+  },
+  async drop() { try { const r = await this.reg(), s = r && await r.pushManager.getSubscription(); if (s) await api.pushDrop(s.endpoint); return s; } catch (e) { return null; } },
+  async disable() { store("push", "0"); const s = await this.drop(); try { s && await s.unsubscribe(); } catch (e) {} },
+  async sync() { if (this.state() === "on") { try { await this.sub(); } catch (e) { console.warn(e); } } },
+  bar(m) {
+    if (!m || $("#pushbar", m) || store("pushx") === "1" || this.state() !== "idle" || Notification.permission !== "default") return;
+    m.insertAdjacentHTML("afterbegin", `<div class="pushbar" id="pushbar"><span>🔔 Yeni mesajdan xəbər tutmaq üçün bildirişləri aktiv et</span><button data-a="pushon">Aktiv et</button><button class="x" data-a="pushx" aria-label="Bağla">×</button></div>`);
+  }
+};
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.go && S.me) go(e.data.go); });
+
 /* ===== Ayarlar ===== */
 function openSettings() {
   const th = store("theme") || "auto", ac = store("accent") || "chameleon", wl = store("wall") !== "0", sd = store("sound") !== "0";
@@ -1041,7 +1071,7 @@ function openSettings() {
   const w = sheet(`<h3>Görünüş və ayarlar</h3><p class="sub" style="margin-bottom:6px">Mövzu</p><div class="seg" data-g="theme">${[["auto", "Avto"], ["light", "Açıq"], ["dark", "Tünd"]].map(([k, t]) => `<button data-v="${k}" class="${th === k ? "on" : ""}">${t}</button>`).join("")}</div>
     <p class="sub" style="margin:10px 0 0">Rəng</p><div class="swatches" data-g="accent">${AC.map(([k, g]) => `<button data-v="${k}" class="${ac === k ? "on" : ""}" style="background:${g}" aria-label="${k}"></button>`).join("")}</div>
     <div class="seg" data-g="wall"><button data-v="1" class="${wl ? "on" : ""}">Söhbət fonu: var</button><button data-v="0" class="${!wl ? "on" : ""}">yoxdur</button></div>
-    <div class="seg" data-g="sound"><button data-v="1" class="${sd ? "on" : ""}">Səs: açıq</button><button data-v="0" class="${!sd ? "on" : ""}">söndürülü</button></div><button class="btn" data-ok="1">Hazırdır</button>`);
+    <div class="seg" data-g="sound"><button data-v="1" class="${sd ? "on" : ""}">Səs: açıq</button><button data-v="0" class="${!sd ? "on" : ""}">söndürülü</button></div><button class="btn alt" data-a="pushtoggle" style="margin-top:10px">${PUSH.label()}</button><button class="btn" data-ok="1">Hazırdır</button>`);
   w.addEventListener("click", e => {
     if (e.target.closest("[data-ok]")) return w.close(); const b = e.target.closest("[data-v]"); if (!b) return; const g = b.parentElement.dataset.g;
     store(g, b.dataset.v); $$("[data-v]", b.parentElement).forEach(x => x.classList.toggle("on", x === b)); applyPrefs(); buzz(8); $("#hd").innerHTML = V[tab].head();
@@ -1118,7 +1148,16 @@ document.addEventListener("click", async e => {
     if (a === "theme") { store("theme", root.dataset.theme === "dark" ? "light" : "dark"); applyPrefs(); $("#hd").innerHTML = V[tab].head(); }
     if (a === "authsw") { signup = !signup; showAuth(); }
     if (a === "copy") { try { await navigator.clipboard.writeText(id); toast("Kod kopyalandı"); } catch (er) { toast(id); } }
-    if (a === "logout") { endCall(true); await api.signOut(); if (!api.demo) location.reload(); }
+    if (a === "logout") { endCall(true); await PUSH.drop(); await api.signOut(); if (!api.demo) location.reload(); }
+    if (a === "pushx") { store("pushx", "1"); b.parentElement.remove(); }
+    if (a === "pushon" || a === "pushtoggle") {
+      const st = PUSH.state();
+      if (st === "off") toast("Bildiriş üçün saytı Chrome-da aç");
+      else if (st === "blocked") toast("Bildiriş brauzer ayarlarında bloklanıb");
+      else if (st === "on" && a === "pushtoggle") { await PUSH.disable(); toast("Bildirişlər söndürüldü"); }
+      else { await PUSH.enable(); const bar = $("#pushbar"); bar && bar.remove(); const r = await api.pushTest(); toast(r && r.sent ? "Bildirişlər aktivdir ✅" : "Aktivdir, amma sınaq göndərilmədi" + (r && r.err ? ": " + r.err : "")); }
+      if (a === "pushtoggle") b.textContent = PUSH.label();
+    }
     if (a === "view") openStatus(id);
     if (a === "settings") openSettings();
     if (a === "call") startCall(id, on === "1");
@@ -1149,7 +1188,7 @@ async function start() {
     setInterval(() => { if (!document.hidden && tab === "chats" && !stack.length) loadChats(); }, 45000);
   }
   if (!location.hash) location.hash = "chats"; $("#net").hidden = navigator.onLine !== false;
-  onRoute();
+  onRoute(); PUSH.sync();
 }
 start().catch(e => { console.error(e); toast("Serverə qoşulmaq alınmadı: " + e.message); });
 </script>
