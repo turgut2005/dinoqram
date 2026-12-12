@@ -963,19 +963,19 @@ function userPage(id) {
 }
 
 /* ===== Redaktə ===== */
+/* ===== Redaktə ===== */
 function editPage() {
   const el = mkPage(); let file = null;
-  el.innerHTML = phd("Profili redaktə et") + `<form class="scroll pad"><div class="center" style="margin-bottom:10px"><label style="cursor:pointer;display:inline-block;position:relative"><span id="pv">${av(S.me, "xl")}</span><input type="file" accept="image/*" hidden id="ef"></label><p class="sub" style="margin:8px">Şəkli dəyişmək üçün toxunun</p></div>
-    <input class="field" name="name" value="${esc(S.me.name)}" required maxlength="40" placeholder="Ad"><textarea class="field" name="bio" rows="3" maxlength="160" placeholder="Haqqınızda (bio)">${esc(S.me.bio)}</textarea>
-    <p class="sub" style="margin-bottom:12px">İstifadəçi adı: @${esc(S.me.username)} · Kod: ${esc(S.me.code)}</p><button class="btn">Yadda saxla</button></form>`;
+  el.innerHTML = phd(t("editProfile")) + `<form class="scroll pad"><div class="center" style="margin-bottom:10px"><label style="cursor:pointer;display:inline-block;position:relative"><span id="pv">${av(S.me, "xl")}</span><input type="file" accept="image/*" hidden id="ef"></label><p class="sub" style="margin:8px">${t("tapToChangePhoto")}</p></div>
+    <input class="field" name="name" value="${esc(S.me.name)}" required maxlength="40" placeholder="${t("namePh")}"><textarea class="field" name="bio" rows="3" maxlength="160" placeholder="${t("bioPh")}">${esc(S.me.bio)}</textarea>
+    <p class="sub" style="margin-bottom:12px">${t("usernameLabel")}: @${esc(S.me.username)} · ${t("codeLabel")}: ${esc(S.me.code)}</p><button class="btn">${t("saveBtn")}</button></form>`;
   $("#ef", el).onchange = e => { file = e.target.files[0]; if (file) $("#pv", el).innerHTML = `<img class="av xl" src="${URL.createObjectURL(file)}" alt="">`; };
   $("form", el).onsubmit = async e => {
     e.preventDefault(); const b = $(".btn", el); b.disabled = true; const v = Object.fromEntries(new FormData(e.target));
-    try { await api.save({name: v.name.trim(), bio: v.bio.trim()}, file); S.me = cacheP(await api.profile(S.me.id)); history.back(); } catch (er) { toast("Xəta: " + er.message); b.disabled = false; }
+    try { await api.save({name: v.name.trim(), bio: v.bio.trim()}, file); S.me = cacheP(await api.profile(S.me.id)); history.back(); } catch (er) { toast(t("errorPrefix") + ": " + er.message); b.disabled = false; }
   };
   return {el};
 }
-
 /* ===== Yeni status ===== */
 function newStatusPage() {
   const el = mkPage(); let bg = 0, file = null; const max = verified(S.me) ? 700 : 200;
