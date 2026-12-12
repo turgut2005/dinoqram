@@ -671,32 +671,32 @@ function chatPage(peerId) {
   let peer = self ? S.me : S.profiles.get(peerId) || null, msgs = S.threads.get(peerId)?.slice() || null;
   let rendered = new Set(), reply = null, editing = null, typing = false, typT, lastTyp = 0, tmp = 0, panelName = "", dead = false, tch = null, rec = null, hbT, pinned = true, newCnt = 0;
   const el = mkPage("chat");
-  el.innerHTML = `<header class="phd"><button class="hb" data-a="back" aria-label="Geri">${ic("back")}</button>
+  el.innerHTML = `<header class="phd"><button class="hb" data-a="back" aria-label="${t("backBtn")}">${ic("back")}</button>
     <button class="who" data-go="user/${esc(peerId)}"><span class="hav"></span><span class="wt"><b class="ttl"></b><small class="st"></small></span></button>
-    ${self ? "" : `<button class="hb" data-a="call" data-id="${esc(peerId)}" data-on="0" aria-label="Səsli zəng">${ic("phone")}</button><button class="hb" data-a="call" data-id="${esc(peerId)}" data-on="1" aria-label="Video zəng">${ic("video")}</button>`}</header>
-    <div class="body"><div class="list"></div><button class="down" hidden aria-label="Aşağı">${ic("down")}<span class="cnt" hidden></span></button></div>
-    <div class="ctx" hidden><span class="cb"></span><div class="ct"><b></b><span></span></div><button type="button" class="hb" data-c="ctxx" aria-label="Bağla" style="color:var(--mut)">${ic("x")}</button></div>
+    ${self ? "" : `<button class="hb" data-a="call" data-id="${esc(peerId)}" data-on="0" aria-label="${t("voiceCallLabel")}">${ic("phone")}</button><button class="hb" data-a="call" data-id="${esc(peerId)}" data-on="1" aria-label="${t("videoCallLabel")}">${ic("video")}</button>`}</header>
+    <div class="body"><div class="list"></div><button class="down" hidden aria-label="${t("scrollDownLabel")}">${ic("down")}<span class="cnt" hidden></span></button></div>
+    <div class="ctx" hidden><span class="cb"></span><div class="ct"><b></b><span></span></div><button type="button" class="hb" data-c="ctxx" aria-label="${t("closeLabel")}" style="color:var(--mut)">${ic("x")}</button></div>
     <div class="panel" hidden></div>
-    <form class="composer"><button type="button" class="cbtn" data-c="attach" aria-label="Əlavə et">${ic("plus")}</button>
-      <div class="cfield"><textarea rows="1" placeholder="Mesaj" maxlength="2000" enterkeyhint="send"></textarea><button type="button" class="cbtn ghost" data-c="emoji" aria-label="Emoji">${ic("smile")}</button></div>
-      <button type="button" class="cbtn main" data-c="main" aria-label="Göndər"><span class="mi mic">${ic("mic")}</span><span class="mi snd">${ic("send")}</span></button>
-      <div class="recbar" hidden><i class="rdot"></i><b class="rt">0:00</b><span>Yazılır…</span><button type="button" class="hb" data-c="rcancel" aria-label="Ləğv et" style="color:#e5484d">${ic("trash")}</button></div></form>
+    <form class="composer"><button type="button" class="cbtn" data-c="attach" aria-label="${t("attachLabel")}">${ic("plus")}</button>
+      <div class="cfield"><textarea rows="1" placeholder="${t("messagePh")}" maxlength="2000" enterkeyhint="send"></textarea><button type="button" class="cbtn ghost" data-c="emoji" aria-label="${t("emojiLabel")}">${ic("smile")}</button></div>
+      <button type="button" class="cbtn main" data-c="main" aria-label="${t("sendLabel")}"><span class="mi mic">${ic("mic")}</span><span class="mi snd">${ic("send")}</span></button>
+      <div class="recbar" hidden><i class="rdot"></i><b class="rt">0:00</b><span>${t("recordingLabel")}</span><button type="button" class="hb" data-c="rcancel" aria-label="${t("cancelBtn")}" style="color:#e5484d">${ic("trash")}</button></div></form>
     <input type="file" class="pick" hidden>`;
   const body = $(".body", el), list = $(".list", el), ta = $("textarea", el), form = $(".composer", el), panel = $(".panel", el), ctx = $(".ctx", el), pick = $(".pick", el), down = $(".down", el);
   const near = () => body.scrollHeight - body.scrollTop - body.clientHeight < 140;
   const toBottom = smooth => body.scrollTo({top: body.scrollHeight, behavior: smooth ? "smooth" : "auto"});
-  const name = u => self ? "Siz" : u === meId ? "Siz" : (peer?.name || "…");
+  const name = u => self ? t("youLabel") : u === meId ? t("youLabel") : (peer?.name || "…");
 
   function drawHead() {
     $(".hav", el).innerHTML = self ? `<span class="av s" style="background:rgba(255,255,255,.25)">${ic("bookmark")}</span>` : avw(peer, "s");
-    $(".ttl", el).innerHTML = self ? "Saxlanmış mesajlar" : peer ? `${esc(peer.name || peer.username)}${tick(peer)}` : "…";
+    $(".ttl", el).innerHTML = self ? t("savedMessages") : peer ? `${esc(peer.name || peer.username)}${tick(peer)}` : "…";
     const st = $(".st", el); st.classList.toggle("on", !typing && !self && online(peer));
-    st.innerHTML = typing ? 'yazır<span class="dots"><i></i><i></i><i></i></span>' : self ? "Özünüz üçün qeydlər" : online(peer) ? "onlayn" : esc(lastSeen(peer?.last_seen));
+    st.innerHTML = typing ? `${t("typing")}<span class="dots"><i></i><i></i><i></i></span>` : self ? t("savedNotesSub") : online(peer) ? t("online") : esc(lastSeen(peer?.last_seen));
   }
   const grouped = (p, m) => p && p.sender_id === m.sender_id && sameDay(p.created_at, m.created_at) && (new Date(m.created_at) - new Date(p.created_at)) < 120000;
   const daySep = d => `<div class="day"><span>${dayLabel(d)}</span></div>`;
-  const ticks = m => m.pending ? ic("clock") : m.failed ? '<b class="fail" title="Göndərilmədi">!</b>' : ic(m.read_at ? "check2" : "check", m.read_at ? "rd" : "");
-  const metaHTML = m => `<span class="meta">${m.edited_at ? "redaktə · " : ""}${fmtTime(m.created_at)}${m.sender_id === meId && !self ? ticks(m) : ""}</span>`;
+  const ticks = m => m.pending ? ic("clock") : m.failed ? `<b class="fail" title="${t("notSentTitle")}">!</b>` : ic(m.read_at ? "check2" : "check", m.read_at ? "rd" : "");
+  const metaHTML = m => `<span class="meta">${m.edited_at ? `${t("editedLabel")} · ` : ""}${fmtTime(m.created_at)}${m.sender_id === meId && !self ? ticks(m) : ""}</span>`;
   function rxHTML(m) {
     const g = {}; for (const [u, e] of Object.entries(m.reactions || {})) (g[e] = g[e] || []).push(u); const ks = Object.keys(g);
     return ks.length ? `<div class="rx">${ks.map(e => `<button class="rxc ${g[e].includes(meId) ? "mine" : ""}" data-e="${esc(e)}">${esc(e)}${g[e].length > 1 ? `<b>${g[e].length}</b>` : ""}</button>`).join("")}</div>` : '<div class="rx" hidden></div>';
@@ -704,15 +704,15 @@ function chatPage(peerId) {
   const src = m => m.localUrl ? `src="${esc(m.localUrl)}"` : `data-path="${esc(m.media_path || "")}"`;
   function replyHTML(m) {
     const o = msgs.find(x => String(x.id) === String(m.reply_to));
-    return `<div class="rq" data-r="${esc(m.reply_to)}"><b>${o ? esc(name(o.sender_id)) : "Mesaj"}</b><span>${o ? esc(snip(o)) : "Mesaj silinib"}</span></div>`;
+    return `<div class="rq" data-r="${esc(m.reply_to)}"><b>${o ? esc(name(o.sender_id)) : t("messageSingle")}</b><span>${o ? esc(snip(o)) : t("messageDeleted")}</span></div>`;
   }
   function msgHTML(m, g, isNew) {
     let b;
     switch (m.kind) {
       case "image": case "gif": b = `<img class="media" ${src(m)} alt="">`; break;
       case "video": b = `<video class="media" ${src(m)} controls playsinline preload="metadata"></video>`; break;
-      case "voice": b = `<div class="voice"><button type="button" class="vp" aria-label="Oxut">${ic("play")}</button><div class="wv">${Array.from({length: 28}, (_, i) => `<i style="height:${(6 + (hash(m.id + "_" + i) % 100) / 100 * 18) | 0}px"></i>`).join("")}</div><span class="vd">${fmtDur(+m.body || 0)}</span><audio preload="none" ${src(m)}></audio></div>`; break;
-      case "location": b = /^-?\d+\.\d+,-?\d+\.\d+$/.test(m.body) ? `<a class="loc" href="https://www.google.com/maps?q=${m.body}" target="_blank" rel="noopener"><span class="lp">${ic("pin")}</span><span><b>Məkan</b><small>Xəritədə aç</small></span></a>` : esc(m.body); break;
+      case "voice": b = `<div class="voice"><button type="button" class="vp" aria-label="${t("playLabel")}">${ic("play")}</button><div class="wv">${Array.from({length: 28}, (_, i) => `<i style="height:${(6 + (hash(m.id + "_" + i) % 100) / 100 * 18) | 0}px"></i>`).join("")}</div><span class="vd">${fmtDur(+m.body || 0)}</span><audio preload="none" ${src(m)}></audio></div>`; break;
+      case "location": b = /^-?\d+\.\d+,-?\d+\.\d+$/.test(m.body) ? `<a class="loc" href="https://www.google.com/maps?q=${m.body}" target="_blank" rel="noopener"><span class="lp">${ic("pin")}</span><span><b>${t("locationLabel")}</b><small>${t("openInMap")}</small></span></a>` : esc(m.body); break;
       case "sticker": b = `<span class="stk">${esc(m.body)}</span>`; break;
       default: b = `<span class="mt">${linkify(m.body)}</span>`;
     }
@@ -727,7 +727,7 @@ function chatPage(peerId) {
     const mt = $(".mt", n); if (mt && m.kind === "text") mt.innerHTML = linkify(m.body);
     n.classList.toggle("pend", !!m.pending);
   }
-  const emptyHTML = () => `<div class="empty"><div class="eb">${self ? "🔖" : "👋"}</div>${self ? "Buraya özünüz üçün qeydlər, şəkillər və<br>yadda saxlamaq istədiyiniz hər şeyi göndərin" : "Hələ mesaj yoxdur.<br>İlk mesajı siz yazın"}</div>`;
+  const emptyHTML = () => `<div class="empty"><div class="eb">${self ? "🔖" : "👋"}</div>${self ? t("savedEmptyText") : t("noMessages")}</div>`;
   function drawAll() {
     let h = "", prev = null;
     msgs.forEach(m => { const nd = !prev || !sameDay(prev.created_at, m.created_at); if (nd) h += daySep(m.created_at); h += msgHTML(m, !nd && grouped(prev, m), false); prev = m; });
@@ -745,14 +745,14 @@ function chatPage(peerId) {
   list.addEventListener("load", () => { if (pinned) toBottom(false); }, true);
   down.onclick = () => { toBottom(true); };
 
-  /* --- yükləmə --- */
+ /* --- yükləmə --- */
   async function load() {
     drawHead(); if (!self && !peer) api.profile(peerId).then(p => { peer = cacheP(p); drawHead(); if (msgs) drawAll(); }).catch(() => {});
     if (msgs) drawAll(); else list.innerHTML = Array.from({length: 5}, (_, i) => `<div class="skel" style="height:38px;width:${[55, 70, 40, 62, 48][i]}%;margin:8px 0;align-self:${i % 2 ? "flex-end" : "flex-start"};border-radius:18px"></div>`).join("");
     try {
       const rows = await api.thread(peerId); if (dead) return;
       const pend = (msgs || []).filter(m => m.pending || m.failed); S.threads.set(peerId, rows); msgs = rows.concat(pend); drawAll(); markRead();
-    } catch (e) { console.error(e); if (!msgs) list.innerHTML = `<div class="empty">Yüklənmədi. İnterneti yoxlayın.</div>`; }
+    } catch (e) { console.error(e); if (!msgs) list.innerHTML = `<div class="empty">${t("loadFailedCheckNet")}</div>`; }
   }
   function markRead() {
     if (document.hidden || !msgs) return;
@@ -760,7 +760,7 @@ function chatPage(peerId) {
     if (msgs.some(m => m.recipient_id === meId && m.sender_id !== meId && !m.read_at)) api.markRead(peerId).catch(() => {});
   }
 
-  /* --- göndərmə (optimistik) --- */
+/* --- göndərmə (optimistik) --- */
   const mk = o => ({id: "t" + (++tmp), sender_id: meId, recipient_id: peerId, kind: "text", created_at: new Date().toISOString(), pending: true, reactions: {}, reply_to: null, ...o});
   function swap(m, row) {
     const i = msgs.findIndex(x => x.id === m.id), dup = msgs.findIndex(x => x.id === row.id);
@@ -769,11 +769,11 @@ function chatPage(peerId) {
     const n = node(m.id); if (n) { n.dataset.id = row.id; patch(row); }
     const th = S.threads.get(peerId); th && !th.some(x => x.id === row.id) && th.push(row); bump(row);
   }
-  function fail(m, e) { m.pending = false; m.failed = true; patch(m); toast("Göndərilmədi: " + (e.message || "xəta")); }
-  function sendText(t) {
+  function fail(m, e) { m.pending = false; m.failed = true; patch(m); toast(`${t("notSentTitle")}: ` + (e.message || t("errorLower"))); }
+  function sendText(txt) {
     const r = reply; clearCtx(); ta.value = ""; autosize(); mode();
-    const m = mk({body: t, reply_to: r ? r.id : null}); addMsg(m, true); buzz(6);
-    api.send(peerId, t, "text", m.reply_to).then(row => swap(m, row)).catch(e => fail(m, e));
+    const m = mk({body: txt, reply_to: r ? r.id : null}); addMsg(m, true); buzz(6);
+    api.send(peerId, txt, "text", m.reply_to).then(row => swap(m, row)).catch(e => fail(m, e));
   }
   function sendKind(body, kind) {
     const r = reply; clearCtx(); hidePanel(); const m = mk({body, kind, reply_to: r ? r.id : null}); addMsg(m, true); buzz(6);
@@ -782,7 +782,7 @@ function chatPage(peerId) {
   function sendMedia(file, kind, body) {
     const r = reply; clearCtx(); hidePanel();
     const m = mk({kind, body: body || LABEL[kind], localUrl: URL.createObjectURL(file), reply_to: r ? r.id : null}); addMsg(m, true);
-    api.sendMedia(peerId, kind, file, {body: m.body, replyTo: m.reply_to}).then(row => { urlMap.set(row.media_path, m.localUrl); swap(m, row); }).catch(e => { msgs = msgs.filter(x => x !== m); node(m.id)?.remove(); toast("Göndərilmədi: " + (e.message || "xəta")); });
+    api.sendMedia(peerId, kind, file, {body: m.body, replyTo: m.reply_to}).then(row => { urlMap.set(row.media_path, m.localUrl); swap(m, row); }).catch(e => { msgs = msgs.filter(; node(m.id)?.rx => x !== m)emove(); toast(`${t("notSentTitle")}: ` + (e.message || t("errorLower"))); });
   }
 
   /* --- yazma sahəsi --- */
@@ -793,90 +793,88 @@ function chatPage(peerId) {
   $("[data-c=main]", el).addEventListener("pointerdown", e => { if (form.classList.contains("has")) e.preventDefault(); });
   function setCtx(kind, m) {
     ctx.hidden = false; ctx.style.animation = "none"; void ctx.offsetWidth; ctx.style.animation = "";
-    $("b", ctx).textContent = kind === "edit" ? "Redaktə" : "Cavab: " + name(m.sender_id); $(".ct span", ctx).textContent = snip(m);
+    $("b", ctx).textContent = kind === "edit" ? t("editTitle") : `${t("replyPrefix")}: ` + name(m.sender_id); $(".ct span", ctx).textContent = snip(m);
   }
   function clearCtx() { reply = null; if (editing) { editing = null; ta.value = ""; autosize(); } ctx.hidden = true; mode(); }
   function onMain() {
     if (rec) return finishRec(true);
-    const t = ta.value.trim();
-    if (editing) return submitEdit(t);
-    if (t) return sendText(t);
+    const txt = ta.value.trim();
+    if (editing) return submitEdit(txt);
+    if (txt) return sendText(txt);
     startRec();
   }
-  function submitEdit(t) {
-    const m = editing; if (!t) return toast("Mesaj boş ola bilməz"); if (t === m.body) return clearCtx();
-    const old = {body: m.body, edited_at: m.edited_at}; m.body = t; m.edited_at = new Date().toISOString(); patch(m); clearCtx();
-    api.edit(m.id, t).catch(e => { Object.assign(m, old); patch(m); toast("Redaktə alınmadı"); });
+  function submitEdit(txt) {
+    const m = editing; if (!txt) return toast(t("emptyMessageToast")); if (txt === m.body) return clearCtx();
+    const old = {body: m.body, edited_at: m.edited_at}; m.body = txt; m.edited_at = new Date().toISOString(); patch(m); clearCtx();
+    api.edit(m.id, txt).catch(e => { Object.assign(m, old); patch(m); toast(t("editFailedToast")); });
   }
-
-  /* --- panellər --- */
+ /* --- panellər --- */
   function hidePanel() { panel.hidden = true; panelName = ""; }
   function showPanel(n) {
     if (panelName === n && !panel.hidden) return hidePanel(); panelName = n;
-    if (n === "attach") panel.innerHTML = `<div class="attach">${[["photo", "image", "Şəkil", "#7a4fd6"], ["cam", "cam", "Kamera", "#e0702b"], ["video", "film", "Video", "#c2417b"], ["gif", "gif", "GIF", "#1f8ad2"], ["loc", "pin", "Məkan", "#0e9f6e"]].map(([k, i, t, c]) => `<button type="button" data-c="${k}"><span class="ci" style="background:${c}">${ic(i)}</span>${t}</button>`).join("")}</div>`;
-    else panel.innerHTML = `<div class="seg"><button type="button" data-p="emoji" class="${n === "emoji" ? "on" : ""}">Emoji</button><button type="button" data-p="stk" class="${n === "stk" ? "on" : ""}">Stikerlər</button></div><div class="grid ${n === "stk" ? "stk" : ""}">${(n === "stk" ? STICKERS : EMOJI).map(x => `<button type="button" data-${n === "stk" ? "s" : "e"}="${x}">${x}</button>`).join("")}</div>`;
+    if (n === "attach") panel.innerHTML = `<div class="attach">${[["photo", "image", t("attachPhoto"), "#7a4fd6"], ["cam", "cam", t("attachCamera"), "#e0702b"], ["video", "film", t("video"), "#c2417b"], ["gif", "gif", "GIF", "#1f8ad2"], ["loc", "pin", t("locationLabel"), "#0e9f6e"]].map(([k, i, lbl, c]) => `<button type="button" data-c="${k}"><span class="ci" style="background:${c}">${ic(i)}</span>${lbl}</button>`).join("")}</div>`;
+    else panel.innerHTML = `<div class="seg"><button type="button" data-p="emoji" class="${n === "emoji" ? "on" : ""}">${t("emojiLabel")}</button><button type="button" data-p="stk" class="${n === "stk" ? "on" : ""}">${t("stickersLabel")}</button></div><div class="grid ${n === "stk" ? "stk" : ""}">${(n === "stk" ? STICKERS : EMOJI).map(x => `<button type="button" data-${n === "stk" ? "s" : "e"}="${x}">${x}</button>`).join("")}</div>`;
     panel.hidden = false; panel.classList.remove("in"); void panel.offsetWidth; panel.classList.add("in");
   }
 
   /* --- səsli mesaj --- */
   async function startRec() {
-    if (!navigator.mediaDevices || typeof MediaRecorder === "undefined") return toast("Bu cihazda səs yazmaq dəstəklənmir");
+    if (!navigator.mediaDevices || typeof MediaRecorder === "undefined") return toast(t("recUnsupported"));
     try {
       const stream = await navigator.mediaDevices.getUserMedia({audio: true});
-      const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find(t => MediaRecorder.isTypeSupported(t)) || "";
+      const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find(mt => MediaRecorder.isTypeSupported(mt)) || "";
       const r = rec = {stream, chunks: [], t0: Date.now(), mr: new MediaRecorder(stream, mime ? {mimeType: mime} : {}), base: (mime || "audio/webm").split(";")[0]};
       r.mr.ondataavailable = e => e.data.size && r.chunks.push(e.data); r.mr.start(250);
       r.tick = setInterval(() => { const s = Math.round((Date.now() - r.t0) / 1000); $(".rt", form).textContent = fmtDur(s); if (s >= 300) finishRec(true); }, 250);
       form.classList.add("rec"); buzz(20); hidePanel();
-    } catch (e) { rec = null; toast("Mikrofona icazə verilmədi"); }
+    } catch (e) { rec = null; toast(t("micDenied")); }
   }
   function finishRec(send) {
     const r = rec; if (!r) return; rec = null; clearInterval(r.tick); form.classList.remove("rec"); $(".rt", form).textContent = "0:00";
     const dur = Math.round((Date.now() - r.t0) / 1000);
-    r.mr.onstop = () => { r.stream.getTracks().forEach(t => t.stop()); if (!send) return; if (dur < 1) return toast("Çox qısadır"); sendMedia(new Blob(r.chunks, {type: r.base}), "voice", String(dur)); };
-    try { r.mr.state !== "inactive" && r.mr.stop(); } catch (e) { r.stream.getTracks().forEach(t => t.stop()); }
+    r.mr.onstop = () => { r.stream.getTracks().forEach(tr => tr.stop()); if (!send) return; if (dur < 1) return toast(t("tooShort")); sendMedia(new Blob(r.chunks, {type: r.base}), "voice", String(dur)); };
+    try { r.mr.state !== "inactive" && r.mr.stop(); } catch (e) { r.stream.getTracks().forEach(tr => tr.stop()); }
   }
 
   /* --- mesaj menyusu --- */
   function msgSheet(m) {
     const mine = m.sender_id === meId;
     const w = sheet(`<div class="rxs">${REACTS.map(e => `<button data-react="${e}" class="${(m.reactions || {})[meId] === e ? "on" : ""}">${e}</button>`).join("")}</div>
-      <button class="act" data-act="reply">${ic("reply")}Cavab ver</button>
-      ${m.kind === "text" || m.kind === "location" ? `<button class="act" data-act="copy">${ic("copy")}Kopyala</button>` : ""}
-      ${mine && m.kind === "text" ? `<button class="act" data-act="edit">${ic("edit")}Redaktə et</button>` : ""}
-      ${mine ? `<button class="act danger" data-act="del">${ic("trash")}Sil</button>` : ""}`);
+      <button class="act" data-act="reply">${ic("reply")}${t("replyAction")}</button>
+      ${m.kind === "text" || m.kind === "location" ? `<button class="act" data-act="copy">${ic("copy")}${t("copyAction")}</button>` : ""}
+      ${mine && m.kind === "text" ? `<button class="act" data-act="edit">${ic("edit")}${t("editAction")}</button>` : ""}
+      ${mine ? `<button class="act danger" data-act="del">${ic("trash")}${t("deleteBtn")}</button>` : ""}`);
     w.addEventListener("click", async e => {
       const r = e.target.closest("[data-react]"), a = e.target.closest("[data-act]");
       if (r) { w.close(); react(m, r.dataset.react); }
       if (!a) return; w.close();
       if (a.dataset.act === "reply") { reply = m; editing = null; setCtx("reply", m); ta.focus(); }
-      if (a.dataset.act === "copy") { try { await navigator.clipboard.writeText(m.kind === "location" ? `https://www.google.com/maps?q=${m.body}` : m.body); toast("Kopyalandı"); } catch (er) { toast("Kopyalamaq alınmadı"); } }
+      if (a.dataset.act === "copy") { try { await navigator.clipboard.writeText(m.kind === "location" ? `https://www.google.com/maps?q=${m.body}` : m.body); toast(t("copied")); } catch (er) { toast(t("copyFailed")); } }
       if (a.dataset.act === "edit") { editing = m; reply = null; ta.value = m.body; autosize(); mode(); setCtx("edit", m); ta.focus(); }
       if (a.dataset.act === "del") remove(m);
     });
   }
   function react(m, e) {
     const r = {...(m.reactions || {})}; if (r[meId] === e) delete r[meId]; else r[meId] = e; m.reactions = r; patch(m); buzz(10);
-    api.react(m.id, e).catch(() => toast("Reaksiya alınmadı"));
+    api.react(m.id, e).catch(() => toast(t("reactFailed")));
   }
   async function remove(m) {
-    if (!await confirmSheet("Mesaj hamı üçün silinsin?", "Sil", true)) return;
-    removeLocal(m.id); api.del(m).catch(() => { toast("Silinmədi"); load(); });
+    if (!await confirmSheet(t("deleteMsgEveryone"), t("deleteBtn"), true)) return;
+    removeLocal(m.id); api.del(m).catch(() => { toast(t("deleteFailed")); load(); });
   }
   function removeLocal(id) { const i = msgs.findIndex(x => String(x.id) === String(id)); if (i < 0) return; msgs.splice(i, 1); const n = node(id); if (n) { n.classList.add("gone"); setTimeout(() => { n.remove(); if (!msgs.length) list.innerHTML = emptyHTML(); }, 200); } }
-
   /* --- klik və sürüşdürmə --- */
   let playing = null;
   list.addEventListener("click", async e => {
     const n = e.target.closest(".msg"); if (!n) return; const id = n.dataset.id, m = msgs.find(x => String(x.id) === id); if (!m) return;
-    const t = e.target;
-    if (t.closest("a")) return;
-    const rxc = t.closest(".rxc"); if (rxc) return react(m, rxc.dataset.e);
-    const rq = t.closest(".rq"); if (rq) { const o = node(rq.dataset.r); if (o) { o.scrollIntoView({block: "center", behavior: "smooth"}); o.classList.remove("flash"); void o.offsetWidth; o.classList.add("flash"); } return; }
-    if (t.closest("video")) return;
-    if (t.matches("img.media")) { const lb = document.createElement("div"); lb.className = "lb"; lb.innerHTML = `<img src="${esc(t.src)}" alt="">`; lb.onclick = () => lb.remove(); document.body.append(lb); return; }
-    const vp = t.closest(".vp"); if (vp) return playVoice(n, vp);
-    if (m.failed) { const w = sheet(`<button class="act" data-x="retry">${ic("send")}Yenidən göndər</button><button class="act danger" data-x="del">${ic("trash")}Sil</button>`); w.addEventListener("click", ev => { const b = ev.target.closest("[data-x]"); if (!b) return; w.close(); if (b.dataset.x === "del") { msgs = msgs.filter(x => x !== m); n.remove(); } else { m.failed = false; m.pending = true; patch(m); api.send(peerId, m.body, m.kind, m.reply_to).then(row => swap(m, row)).catch(er => fail(m, er)); } }); return; }
+    const trg = e.target;
+    if (trg.closest("a")) return;
+    const rxc = trg.closest(".rxc"); if (rxc) return react(m, rxc.dataset.e);
+    const rq = trg.closest(".rq"); if (rq) { const o = node(rq.dataset.r); if (o) { o.scrollIntoView({block: "center", behavior: "smooth"}); o.classList.remove("flash"); void o.offsetWidth; o.classList.add("flash"); } return; }
+    if (trg.closest("video")) return;
+    if (trg.matches("img.media")) { const lb = document.createElement("div"); lb.className = "lb"; lb.innerHTML = `<img src="${esc(trg.src)}" alt="">`; lb.onclick = () => lb.remove(); document.body.append(lb); return; }
+    const vp = trg.closest(".vp"); if (vp) return playVoice(n, vp);
+    if (m.failed) { const w = sheet(`<button class="act" data-x="retry">${ic("send")}${t("retrySend")}</button><button class="act danger" data-x="del">${ic("trash")}${t("deleteBtn")}</button>`); w.addEventListener("click", ev => { const b = ev.target.closest("[data-x]"); if (!b) return; w.close(); if (b.dataset.x === "del") { msgs = msgs.filter(x => x !== m); n.remove(); } else { m.failed = false; m.pending = true; patch(m); api.send(peerId, m.body, m.kind, m.reply_to).then(row => swap(m, row)).catch(er => fail(m, er)); } }); return; }
     if (m.pending) return;
     msgSheet(m);
   });
@@ -884,14 +882,14 @@ function chatPage(peerId) {
     const au = $("audio", n); if (!au) return;
     const go = () => {
       if (playing && playing.au !== au) { playing.au.pause(); }
-      if (au.paused) au.play().catch(() => toast("Oxutmaq alınmadı")); else au.pause();
+      if (au.paused) au.play().catch(() => toast(t("playFailed"))); else au.pause();
     };
     if (!au.getAttribute("src")) { hydrate(n).then(go); } else go();
     if (au._b) return; au._b = 1; const bars = $$(".wv i", n), vd = $(".vd", n), total = () => (isFinite(au.duration) && au.duration) || 0;
     au.onplay = () => { playing = {au}; btn.innerHTML = ic("pause"); };
     au.onpause = () => { btn.innerHTML = ic("play"); };
     au.onended = () => { btn.innerHTML = ic("play"); bars.forEach(b => b.classList.remove("on")); vd.textContent = fmtDur(Math.round(total())); };
-    au.ontimeupdate = () => { const t = total() || +vd.dataset.d || 0; if (!t) return; const k = Math.round(au.currentTime / t * bars.length); bars.forEach((b, i) => b.classList.toggle("on", i < k)); vd.textContent = fmtDur(Math.round(au.currentTime)); };
+    au.ontimeupdate = () => { const dur = total() || +vd.dataset.d || 0; if (!dur) return; const k = Math.round(au.currentTime / dur * bars.length); bars.forEach((b, i) => b.classList.toggle("on", i < k)); vd.textContent = fmtDur(Math.round(au.currentTime)); };
   }
   let sw = null;
   list.addEventListener("touchstart", e => { const n = e.target.closest(".msg"); if (!n || e.touches.length !== 1 || e.target.closest("video,.voice,.rq")) return sw = null; sw = {n, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, on: false}; }, {passive: true});
@@ -918,14 +916,14 @@ function chatPage(peerId) {
       case "ctxx": clearCtx(); break; case "rcancel": finishRec(false); break;
       case "photo": case "cam": case "video": case "gif": pick.accept = d.c === "video" ? "video/*" : d.c === "gif" ? "image/gif" : "image/*"; if (d.c === "cam") pick.setAttribute("capture", "environment"); else pick.removeAttribute("capture"); pick.value = ""; pick.click(); break;
       case "loc":
-        if (!navigator.geolocation) return toast("Bu cihaz məkanı dəstəkləmir");
-        confirmSheet("Hazırkı məkanınız göndərilsin?", "Göndər").then(ok => { if (!ok) return; hidePanel(); toast("Məkan tapılır…"); navigator.geolocation.getCurrentPosition(p => sendKind(`${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`, "location"), () => toast("Məkana icazə verilmədi"), {enableHighAccuracy: true, timeout: 15000}); });
+        if (!navigator.geolocation) return toast(t("locUnsupported"));
+        confirmSheet(t("sendCurrentLoc"), t("sendLabel")).then(ok => { if (!ok) return; hidePanel(); toast(t("findingLoc")); navigator.geolocation.getCurrentPosition(p => sendKind(`${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`, "location"), () => toast(t("locDenied")), {enableHighAccuracy: true, timeout: 15000}); });
     }
   });
   pick.addEventListener("change", () => {
     const f = pick.files[0]; if (!f) return; const kind = f.type === "image/gif" ? "gif" : f.type.startsWith("video/") ? "video" : "image";
-    if (kind === "video" && f.size > 15 * 1048576) return toast("Video 15 MB-dan böyük olmamalıdır");
-    if (kind === "gif" && f.size > 3 * 1048576) return toast("GIF 3 MB-dan böyük olmamalıdır");
+    if (kind === "video" && f.size > 15 * 1048576) return toast(t("videoMax15mb"));
+    if (kind === "gif" && f.size > 3 * 1048576) return toast(t("gifMax3mb"));
     sendMedia(f, kind);
   });
 
@@ -943,51 +941,36 @@ function chatPage(peerId) {
     destroy() { dead = true; clearInterval(hbT); clearTimeout(typT); tch && tch.close(); rec && finishRec(false); if (S.openChat && S.openChat.peerId === peerId) S.openChat = null; $$("audio", el).forEach(a => a.pause()); }
   };
 }
-
 /* ===== Profil səhifəsi (başqası) ===== */
 function userPage(id) {
   const el = mkPage(); let u = S.profiles.get(id) || null, f = S.follow.get(id) || {followers: 0, following: 0, mine: false};
   function draw() {
-    el.innerHTML = phd(u ? "@" + esc(u.username) : "Profil") + `<div class="scroll">${u ? profBody(u, f) + `<div class="pad">
-      <p class="center sub" style="margin:-4px 0 14px">${online(u) ? '<span style="color:var(--g);font-weight:600">onlayn</span>' : esc(lastSeen(u.last_seen))}</p>
-      <button class="btn" data-go="chat/${esc(id)}">${ic("send")}Mesaj yaz</button>
-      <div style="display:flex;gap:10px"><button class="btn alt" data-a="call" data-id="${esc(id)}" data-on="0">${ic("phone")}Zəng</button><button class="btn alt" data-a="call" data-id="${esc(id)}" data-on="1">${ic("video")}Video</button></div>
-      <button class="btn ${f.mine ? "alt" : ""}" data-c="follow">${f.mine ? "İzləməni dayandır" : "İzlə"}</button></div>` : `<div class="pad"><div class="skel" style="height:240px"></div></div>`}</div>`;
+    el.innerHTML = phd(u ? "@" + esc(u.username) : t("profile")) + `<div class="scroll">${u ? profBody(u, f) + `<div class="pad">
+      <p class="center sub" style="margin:-4px 0 14px">${online(u) ? `<span style="color:var(--g);font-weight:600">${t("online")}</span>` : esc(lastSeen(u.last_seen))}</p>
+      <button class="btn" data-go="chat/${esc(id)}">${ic("send")}${t("sendMsg")}</button>
+      <div style="display:flex;gap:10px"><button class="btn alt" data-a="call" data-id="${esc(id)}" data-on="0">${ic("phone")}${t("call")}</button><button class="btn alt" data-a="call" data-id="${esc(id)}" data-on="1">${ic("video")}${t("video")}</button></div>
+      <button class="btn ${f.mine ? "alt" : ""}" data-c="follow">${f.mine ? t("unfollow") : t("follow")}</button></div>` : `<div class="pad"><div class="skel" style="height:240px"></div></div>`}</div>`;
   }
   el.addEventListener("click", async e => {
     if (!e.target.closest("[data-c=follow]")) return; buzz(10);
     f = {...f, mine: !f.mine, followers: f.followers + (f.mine ? -1 : 1)}; S.follow.set(id, f); draw();
-    try { await api.follow(id, f.mine); loadStatuses(); } catch (er) { f = {...f, mine: !f.mine, followers: f.followers + (f.mine ? -1 : 1)}; S.follow.set(id, f); draw(); toast("Alınmadı"); }
+    try { await api.follow(id, f.mine); loadStatuses(); } catch (er) { f = {...f, mine: !f.mine, followers: f.followers + (f.mine ? -1 : 1)}; S.follow.set(id, f); draw(); toast(t("failedToast")); }
   });
   return {el, mount() { draw(); Promise.all([getP(id).catch(() => null), api.followInfo(id).catch(() => null)]).then(([p, fi]) => { if (p) u = p; if (fi) { f = fi; S.follow.set(id, f); } if (u) draw(); }); }};
 }
 
-/* ===== Redaktə ===== */
-/* ===== Redaktə ===== */
-function editPage() {
-  const el = mkPage(); let file = null;
-  el.innerHTML = phd(t("editProfile")) + `<form class="scroll pad"><div class="center" style="margin-bottom:10px"><label style="cursor:pointer;display:inline-block;position:relative"><span id="pv">${av(S.me, "xl")}</span><input type="file" accept="image/*" hidden id="ef"></label><p class="sub" style="margin:8px">${t("tapToChangePhoto")}</p></div>
-    <input class="field" name="name" value="${esc(S.me.name)}" required maxlength="40" placeholder="${t("namePh")}"><textarea class="field" name="bio" rows="3" maxlength="160" placeholder="${t("bioPh")}">${esc(S.me.bio)}</textarea>
-    <p class="sub" style="margin-bottom:12px">${t("usernameLabel")}: @${esc(S.me.username)} · ${t("codeLabel")}: ${esc(S.me.code)}</p><button class="btn">${t("saveBtn")}</button></form>`;
-  $("#ef", el).onchange = e => { file = e.target.files[0]; if (file) $("#pv", el).innerHTML = `<img class="av xl" src="${URL.createObjectURL(file)}" alt="">`; };
-  $("form", el).onsubmit = async e => {
-    e.preventDefault(); const b = $(".btn", el); b.disabled = true; const v = Object.fromEntries(new FormData(e.target));
-    try { await api.save({name: v.name.trim(), bio: v.bio.trim()}, file); S.me = cacheP(await api.profile(S.me.id)); history.back(); } catch (er) { toast(t("errorPrefix") + ": " + er.message); b.disabled = false; }
-  };
-  return {el};
-}
 /* ===== Yeni status ===== */
 function newStatusPage() {
   const el = mkPage(); let bg = 0, file = null; const max = verified(S.me) ? 700 : 200;
-  el.innerHTML = phd("Yeni status") + `<div class="scroll" style="display:flex;flex-direction:column"><div id="card" style="flex:1;min-height:300px;margin:14px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;position:relative;overflow:hidden;color:#fff;background:${STB[0]}"><img id="pi" hidden style="max-width:100%;max-height:260px;border-radius:14px;margin-bottom:12px"><textarea id="tx" rows="4" maxlength="${max}" placeholder="Nə düşünürsünüz?" style="width:100%;background:none;border:0;color:#fff;font-size:26px;font-weight:700;text-align:center;resize:none"></textarea></div>
+  el.innerHTML = phd(t("newStatusTitle")) + `<div class="scroll" style="display:flex;flex-direction:column"><div id="card" style="flex:1;min-height:300px;margin:14px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;position:relative;overflow:hidden;color:#fff;background:${STB[0]}"><img id="pi" hidden style="max-width:100%;max-height:260px;border-radius:14px;margin-bottom:12px"><textarea id="tx" rows="4" maxlength="${max}" placeholder="${t("statusTextPh")}" style="width:100%;background:none;border:0;color:#fff;font-size:26px;font-weight:700;text-align:center;resize:none"></textarea></div>
     <div style="display:flex;gap:10px;align-items:center;padding:0 14px"><div id="cols" style="display:flex;gap:8px;flex:1;overflow-x:auto">${STB.map((g, i) => `<button type="button" data-bg="${i}" style="width:34px;height:34px;border-radius:50%;background:${g};flex:none;border:3px solid ${i ? "transparent" : "var(--tx)"}"></button>`).join("")}</div><label class="hb" style="color:var(--g);cursor:pointer">${ic("image")}<input type="file" accept="image/*" hidden id="sf"></label></div>
-    <div class="pad"><button class="btn" id="go">Paylaş</button><p class="sub center">Status 24 saatdan sonra görünmür · ${max} simvol</p></div></div>`;
+    <div class="pad"><button class="btn" id="go">${t("publishBtn")}</button><p class="sub center">${t("status24hHint")} · ${max} ${t("charsWord")}</p></div></div>`;
   const card = $("#card", el);
   $("#cols", el).onclick = e => { const b = e.target.closest("[data-bg]"); if (!b) return; bg = +b.dataset.bg; card.style.background = STB[bg]; $$("#cols button", el).forEach(x => x.style.borderColor = +x.dataset.bg === bg ? "var(--tx)" : "transparent"); buzz(6); };
-  $("#sf", el).onchange = e => { file = e.target.files[0]; if (file) { const p = $("#pi", el); p.src = URL.createObjectURL(file); p.hidden = false; $("#tx", el).placeholder = "Yazı əlavə edin (ixtiyari)"; $("#tx", el).style.fontSize = "18px"; } };
+  $("#sf", el).onchange = e => { file = e.target.files[0]; if (file) { const p = $("#pi", el); p.src = URL.createObjectURL(file); p.hidden = false; $("#tx", el).placeholder = t("captionOptionalPh"); $("#tx", el).style.fontSize = "18px"; } };
   $("#go", el).onclick = async e => {
-    const t = $("#tx", el).value.trim(); if (!t && !file) return toast("Mətn yazın və ya şəkil seçin");
-    e.target.disabled = true; try { await api.addStatus(t, file, bg); await loadStatuses(); history.back(); } catch (er) { toast("Xəta: " + er.message); e.target.disabled = false; }
+    const txt = $("#tx", el).value.trim(); if (!txt && !file) return toast(t("enterTextOrPhoto"));
+    e.target.disabled = true; try { await api.addStatus(txt, file, bg); await loadStatuses(); history.back(); } catch (er) { toast(t("errorPrefix") + ": " + er.message); e.target.disabled = false; }
   };
   return {el};
 }
@@ -995,13 +978,13 @@ function newStatusPage() {
 /* ===== Admin ===== */
 function adminPage() {
   const el = mkPage(); let q = "";
-  el.innerHTML = phd("Admin paneli") + `<div class="scroll"><form class="pad" style="padding-bottom:4px"><input class="field" name="q" placeholder="İstifadəçi adı və ya kod"><button class="btn">Axtar</button></form><div id="al"></div></div>`;
+  el.innerHTML = phd(t("adminPanel")) + `<div class="scroll"><form class="pad" style="padding-bottom:4px"><input class="field" name="q" placeholder="${t("adminSearchPh")}"><button class="btn">${t("search")}</button></form><div id="al"></div></div>`;
   async function draw() {
-    let l = []; try { l = await api.adminList(q); } catch (e) { toast("Xəta: " + e.message); }
-    $("#al", el).innerHTML = l.map(u => `<div class="row" style="flex-wrap:wrap;cursor:default">${av(u, "s")}<div class="grow"><div class="name">${esc(u.name)}${tick(u)}</div><div class="sub">@${esc(u.username)} · ${esc(u.code)}${u.is_blocked ? " · BLOKDA" : ""}</div></div><div style="width:100%;display:flex;gap:6px;margin-top:8px"><button class="btn sm" data-v="1" data-id="${esc(u.id)}">+1 ay tik</button><button class="btn alt sm" data-v="0" data-id="${esc(u.id)}">Tiki sil</button><button class="btn alt sm" data-b="${u.is_blocked ? 0 : 1}" data-id="${esc(u.id)}">${u.is_blocked ? "Blokdan çıxar" : "Blokla"}</button></div></div>`).join("");
+    let l = []; try { l = await api.adminList(q); } catch (er) { toast(t("errorPrefix") + ": " + er.message); }
+    $("#al", el).innerHTML = l.map(u => `<div class="row" style="flex-wrap:wrap;cursor:default">${av(u, "s")}<div class="grow"><div class="name">${esc(u.name)}${tick(u)}</div><div class="sub">@${esc(u.username)} · ${esc(u.code)}${u.is_blocked ? ` · ${t("blockedTag")}` : ""}</div></div><div style="width:100%;display:flex;gap:6px;margin-top:8px"><button class="btn sm" data-v="1" data-id="${esc(u.id)}">${t("addTickMonth")}</button><button class="btn alt sm" data-v="0" data-id="${esc(u.id)}">${t("removeTickBtn")}</button><button class="btn alt sm" data-b="${u.is_blocked ? 0 : 1}" data-id="${esc(u.id)}">${u.is_blocked ? t("unblockBtn") : t("blockBtn")}</button></div></div>`).join("");
   }
   $("form", el).onsubmit = e => { e.preventDefault(); q = e.target.q.value.trim().replace(/^@/, "").toLowerCase(); draw(); };
-  el.addEventListener("click", async e => { const b = e.target.closest("[data-v],[data-b]"); if (!b) return; try { if (b.dataset.v !== undefined) await api.verify(b.dataset.id, +b.dataset.v); else await api.block(b.dataset.id, b.dataset.b === "1"); toast("Yeniləndi"); draw(); } catch (er) { toast("Xəta: " + er.message); } });
+  el.addEventListener("click", async e => { const b = e.target.closest("[data-v],[data-b]"); if (!b) return; try { if (b.dataset.v !== undefined) await api.verify(b.dataset.id, +b.dataset.v); else await api.block(b.dataset.id, b.dataset.b === "1"); toast(t("updatedToast")); draw(); } catch (er) { toast(t("errorPrefix") + ": " + er.message); } });
   return {el, mount: draw};
 }
 const PAGES = {chat: chatPage, user: userPage, edit: editPage, newstatus: newStatusPage, admin: adminPage};
@@ -1017,10 +1000,10 @@ function openStatus(uid) {
     seen.add(s.id); store("seen", JSON.stringify([...seen].slice(-300))); api.seen(s).catch(() => {});
     d.style.background = s.image_url ? "#000" : STB[s.bg || 0]; d.classList.remove("paused");
     d.innerHTML = `<div class="bars">${list.map((_, k) => `<i class="${k < i ? "done" : k === i ? "cur" : ""}"><b></b></i>`).join("")}</div>
-      <div class="sh">${av(s.user, "s")}<div class="grow"><b>${esc(s.user.name)}${tick(s.user)}</b><small>${fmtTime(s.created_at)}</small></div>${own ? `<button class="hb" data-sv="del" aria-label="Sil">${ic("trash")}</button>` : ""}<button class="hb" data-sv="x" aria-label="Bağla">${ic("x")}</button></div>
+      <div class="sh">${av(s.user, "s")}<div class="grow"><b>${esc(s.user.name)}${tick(s.user)}</b><small>${fmtTime(s.created_at)}</small></div>${own ? `<button class="hb" data-sv="del" aria-label="${t("deleteBtn")}">${ic("trash")}</button>` : ""}<button class="hb" data-sv="x" aria-label="${t("closeLabel")}">${ic("x")}</button></div>
       <div class="sb">${s.image_url ? `<img src="${esc(s.image_url)}" alt="">` : ""}<div class="${s.image_url ? "cap" : ""}">${esc(s.text)}</div></div><div class="zl" data-sv="prev"></div><div class="zr" data-sv="next"></div><div class="sf" id="vw"></div>`;
     $(".bars i.cur b", d).addEventListener("animationend", () => { i++; show(); });
-    if (own) { const vw = $("#vw", d); vw.textContent = verified(S.me) ? "👁 …" : "👁 Baxanları görmək üçün yaşıl tik alın"; if (verified(S.me)) api.viewers(s.id).then(l => { if ($("#vw", d)) vw.textContent = "👁 " + (l.map(u => "@" + u.username).join(", ") || "hələ baxan yoxdur"); }).catch(() => {}); }
+    if (own) { const vw = $("#vw", d); vw.textContent = verified(S.me) ? "👁 …" : `👁 ${t("needTickForViewers")}`; if (verified(S.me)) api.viewers(s.id).then(l => { if ($("#vw", d)) vw.textContent = "👁 " + (l.map(u => "@" + u.username).join(", ") || t("noViewersYet")); }).catch(() => {}); }
   }
   let hold = 0, held = false;
   d.addEventListener("pointerdown", () => { held = false; hold = setTimeout(() => { held = true; d.classList.add("paused"); }, 220); });
@@ -1029,13 +1012,10 @@ function openStatus(uid) {
     const b = e.target.closest("[data-sv]"); if (!b || (held && b.dataset.sv.match(/prev|next/))) return;
     const a = b.dataset.sv;
     if (a === "x") close(); if (a === "next") { i++; show(); } if (a === "prev") { i = Math.max(0, i - 1); show(); }
-    if (a === "del") { d.classList.add("paused"); if (await confirmSheet("Status silinsin?", "Sil", true)) { await api.delStatus(list[i]).catch(() => {}); close(); loadStatuses(); } else d.classList.remove("paused"); }
+    if (a === "del") { d.classList.add("paused"); if (await confirmSheet(t("deleteStatusTitle"), t("deleteBtn"), true)) { await api.delStatus(list[i]).catch(() => {}); close(); loadStatuses(); } else d.classList.remove("paused"); }
   });
   show();
 }
-
-/* ===== Ayarlar ===== */
-/* ===== Dillər (AZ, UZ, TR, EN, RU, DE) ===== */
 /* ===== Dillər (AZ, UZ, TR, EN, RU, DE) ===== */
 const LANGS = [
   ["az", "Azərbaycan"],
@@ -1091,7 +1071,78 @@ const I18N = {
     cancelBtn: "İmtina",
     okBtn: "Təsdiq",
     copied: "Kopyalandı",
-    codeCopied: "Kod kopyalandı"
+    codeCopied: "Kod kopyalandı",
+    tapToChangePhoto: "Şəkli dəyişmək üçün toxunun",
+    namePh: "Ad",
+    bioPh: "Haqqınızda (bio)",
+    usernameLabel: "İstifadəçi adı",
+    codeLabel: "Kod",
+    saveBtn: "Yadda saxla",
+    errorPrefix: "Xəta",
+    errorLower: "xəta",
+    backBtn: "Geri",
+    voiceCallLabel: "Səsli zəng",
+    videoCallLabel: "Video zəng",
+    scrollDownLabel: "Aşağı",
+    closeLabel: "Bağla",
+    attachLabel: "Əlavə et",
+    emojiLabel: "Emoji",
+    sendLabel: "Göndər",
+    recordingLabel: "Yazılır…",
+    youLabel: "Siz",
+    savedMessages: "Saxlanmış mesajlar",
+    savedNotesSub: "Özünüz üçün qeydlər",
+    notSentTitle: "Göndərilmədi",
+    editedLabel: "redaktə",
+    messageSingle: "Mesaj",
+    messageDeleted: "Mesaj silinib",
+    playLabel: "Oxut",
+    locationLabel: "Məkan",
+    openInMap: "Xəritədə aç",
+    savedEmptyText: "Buraya özünüz üçün qeydlər, şəkillər və<br>yadda saxlamaq istədiyiniz hər şeyi göndərin",
+    loadFailedCheckNet: "Yüklənmədi. İnterneti yoxlayın.",
+    editTitle: "Redaktə",
+    replyPrefix: "Cavab",
+    emptyMessageToast: "Mesaj boş ola bilməz",
+    editFailedToast: "Redaktə alınmadı",
+    attachPhoto: "Şəkil",
+    attachCamera: "Kamera",
+    stickersLabel: "Stikerlər",
+    recUnsupported: "Bu cihazda səs yazmaq dəstəklənmir",
+    micDenied: "Mikrofona icazə verilmədi",
+    tooShort: "Çox qısadır",
+    replyAction: "Cavab ver",
+    copyAction: "Kopyala",
+    editAction: "Redaktə et",
+    copyFailed: "Kopyalamaq alınmadı",
+    reactFailed: "Reaksiya alınmadı",
+    deleteMsgEveryone: "Mesaj hamı üçün silinsin?",
+    deleteFailed: "Silinmədi",
+    retrySend: "Yenidən göndər",
+    playFailed: "Oxutmaq alınmadı",
+    locUnsupported: "Bu cihaz məkanı dəstəkləmir",
+    sendCurrentLoc: "Hazırkı məkanınız göndərilsin?",
+    findingLoc: "Məkan tapılır…",
+    locDenied: "Məkana icazə verilmədi",
+    videoMax15mb: "Video 15 MB-dan böyük olmamalıdır",
+    gifMax3mb: "GIF 3 MB-dan böyük olmamalıdır",
+    failedToast: "Alınmadı",
+    newStatusTitle: "Yeni status",
+    statusTextPh: "Nə düşünürsünüz?",
+    publishBtn: "Paylaş",
+    status24hHint: "Status 24 saatdan sonra görünmür",
+    charsWord: "simvol",
+    captionOptionalPh: "Yazı əlavə edin (ixtiyari)",
+    enterTextOrPhoto: "Mətn yazın və ya şəkil seçin",
+    adminSearchPh: "İstifadəçi adı və ya kod",
+    blockedTag: "BLOKDA",
+    addTickMonth: "+1 ay tik",
+    removeTickBtn: "Tiki sil",
+    unblockBtn: "Blokdan çıxar",
+    blockBtn: "Blokla",
+    updatedToast: "Yeniləndi",
+    needTickForViewers: "Baxanları görmək üçün yaşıl tik alın",
+    noViewersYet: "hələ baxan yoxdur"
   },
   uz: {
     settingsTitle: "Koʻrinish va sozlamalar",
@@ -1138,7 +1189,78 @@ const I18N = {
     cancelBtn: "Bekor qilish",
     okBtn: "Tasdiqlash",
     copied: "Nusxalandi",
-    codeCopied: "Kod nusxalandi"
+    codeCopied: "Kod nusxalandi",
+    tapToChangePhoto: "Rasmni oʻzgartirish uchun bosing",
+    namePh: "Ism",
+    bioPh: "Oʻzingiz haqingizda (bio)",
+    usernameLabel: "Foydalanuvchi nomi",
+    codeLabel: "Kod",
+    saveBtn: "Saqlash",
+    errorPrefix: "Xato",
+    errorLower: "xato",
+    backBtn: "Orqaga",
+    voiceCallLabel: "Ovozli qoʻngʻiroq",
+    videoCallLabel: "Video qoʻngʻiroq",
+    scrollDownLabel: "Pastga",
+    closeLabel: "Yopish",
+    attachLabel: "Biriktirish",
+    emojiLabel: "Emoji",
+    sendLabel: "Yuborish",
+    recordingLabel: "Yozilmoqda…",
+    youLabel: "Siz",
+    savedMessages: "Saqlangan xabarlar",
+    savedNotesSub: "Oʻzingiz uchun eslatmalar",
+    notSentTitle: "Yuborilmadi",
+    editedLabel: "tahrirlandi",
+    messageSingle: "Xabar",
+    messageDeleted: "Xabar oʻchirildi",
+    playLabel: "Ijro etish",
+    locationLabel: "Joylashuv",
+    openInMap: "Xaritada ochish",
+    savedEmptyText: "Bu yerga oʻzingiz uchun qaydlar, rasmlar va<br>saqlamoqchi boʻlgan barcha narsalarni yuboring",
+    loadFailedCheckNet: "Yuklanmadi. Internetni tekshiring.",
+    editTitle: "Tahrirlash",
+    replyPrefix: "Javob",
+    emptyMessageToast: "Xabar boʻsh boʻlmasligi kerak",
+    editFailedToast: "Tahrirlab boʻlmadi",
+    attachPhoto: "Rasm",
+    attachCamera: "Kamera",
+    stickersLabel: "Stikerlar",
+    recUnsupported: "Bu qurilmada ovoz yozish qoʻllab-quvvatlanmaydi",
+    micDenied: "Mikrofonga ruxsat berilmadi",
+    tooShort: "Juda qisqa",
+    replyAction: "Javob berish",
+    copyAction: "Nusxalash",
+    editAction: "Tahrirlash",
+    copyFailed: "Nusxalab boʻlmadi",
+    reactFailed: "Reaksiya qoʻshilmadi",
+    deleteMsgEveryone: "Xabar hamma uchun oʻchirilsinmi?",
+    deleteFailed: "Oʻchirib boʻlmadi",
+    retrySend: "Qayta yuborish",
+    playFailed: "Ijro etib boʻlmadi",
+    locUnsupported: "Bu qurilma joylashuvni qoʻllab-quvvatlamaydi",
+    sendCurrentLoc: "Joriy joylashuvingiz yuborilsinmi?",
+    findingLoc: "Joylashuv aniqlanmoqda…",
+    locDenied: "Joylashuvga ruxsat berilmadi",
+    videoMax15mb: "Video 15 MB dan katta boʻlmasligi kerak",
+    gifMax3mb: "GIF 3 MB dan katta boʻlmasligi kerak",
+    failedToast: "Amalga oshmadi",
+    newStatusTitle: "Yangi holat",
+    statusTextPh: "Nima haqda oʻylayapsiz?",
+    publishBtn: "Ulashish",
+    status24hHint: "Holat 24 soatdan keyin koʻrinmaydi",
+    charsWord: "belgi",
+    captionOptionalPh: "Izoh qoʻshing (ixtiyoriy)",
+    enterTextOrPhoto: "Matn yozing yoki rasm tanlang",
+    adminSearchPh: "Foydalanuvchi nomi yoki kod",
+    blockedTag: "BLOKLANGAN",
+    addTickMonth: "+1 oy belgi",
+    removeTickBtn: "Belgini olib tashlash",
+    unblockBtn: "Blokdan chiqarish",
+    blockBtn: "Bloklash",
+    updatedToast: "Yangilandi",
+    needTickForViewers: "Koʻrganlarni koʻrish uchun yashil belgi oling",
+    noViewersYet: "hali koʻrganlar yoʻq"
   },
   tr: {
     settingsTitle: "Görünüm ve ayarlar",
@@ -1185,7 +1307,78 @@ const I18N = {
     cancelBtn: "İptal",
     okBtn: "Onayla",
     copied: "Kopyalandı",
-    codeCopied: "Kod kopyalandı"
+    codeCopied: "Kod kopyalandı",
+    tapToChangePhoto: "Fotoğrafı değiştirmek için dokunun",
+    namePh: "Ad",
+    bioPh: "Hakkınızda (bio)",
+    usernameLabel: "Kullanıcı adı",
+    codeLabel: "Kod",
+    saveBtn: "Kaydet",
+    errorPrefix: "Hata",
+    errorLower: "hata",
+    backBtn: "Geri",
+    voiceCallLabel: "Sesli arama",
+    videoCallLabel: "Görüntülü arama",
+    scrollDownLabel: "Aşağı",
+    closeLabel: "Kapat",
+    attachLabel: "Ekle",
+    emojiLabel: "Emoji",
+    sendLabel: "Gönder",
+    recordingLabel: "Kaydediliyor…",
+    youLabel: "Siz",
+    savedMessages: "Kaydedilen mesajlar",
+    savedNotesSub: "Kendiniz için notlar",
+    notSentTitle: "Gönderilemedi",
+    editedLabel: "düzenlendi",
+    messageSingle: "Mesaj",
+    messageDeleted: "Mesaj silindi",
+    playLabel: "Oynat",
+    locationLabel: "Konum",
+    openInMap: "Haritada aç",
+    savedEmptyText: "Buraya kendiniz için notlar, resimler ve<br>kaydetmek istediğiniz her şeyi gönderin",
+    loadFailedCheckNet: "Yüklenemedi. İnterneti kontrol edin.",
+    editTitle: "Düzenle",
+    replyPrefix: "Yanıt",
+    emptyMessageToast: "Mesaj boş olamaz",
+    editFailedToast: "Düzenlenemedi",
+    attachPhoto: "Fotoğraf",
+    attachCamera: "Kamera",
+    stickersLabel: "Çıkartmalar",
+    recUnsupported: "Bu cihazda ses kaydı desteklenmiyor",
+    micDenied: "Mikrofona izin verilmedi",
+    tooShort: "Çok kısa",
+    replyAction: "Yanıtla",
+    copyAction: "Kopyala",
+    editAction: "Düzenle",
+    copyFailed: "Kopyalanamadı",
+    reactFailed: "Tepki verilemedi",
+    deleteMsgEveryone: "Mesaj herkes için silinsin mi?",
+    deleteFailed: "Silinemedi",
+    retrySend: "Tekrar gönder",
+    playFailed: "Oynatılamadı",
+    locUnsupported: "Bu cihaz konumu desteklemiyor",
+    sendCurrentLoc: "Mevcut konumunuz gönderilsin mi?",
+    findingLoc: "Konum bulunuyor…",
+    locDenied: "Konuma izin verilmedi",
+    videoMax15mb: "Video 15 MB'den büyük olmamalıdır",
+    gifMax3mb: "GIF 3 MB'den büyük olmamalıdır",
+    failedToast: "Başarısız oldu",
+    newStatusTitle: "Yeni durum",
+    statusTextPh: "Ne düşünüyorsunuz?",
+    publishBtn: "Paylaş",
+    status24hHint: "Durum 24 saat sonra kaybolur",
+    charsWord: "karakter",
+    captionOptionalPh: "Açıklama ekleyin (isteğe bağlı)",
+    enterTextOrPhoto: "Metin yazın veya fotoğraf seçin",
+    adminSearchPh: "Kullanıcı adı veya kod",
+    blockedTag: "ENGELLİ",
+    addTickMonth: "+1 ay rozet",
+    removeTickBtn: "Rozeti kaldır",
+    unblockBtn: "Engeli kaldır",
+    blockBtn: "Engelle",
+    updatedToast: "Güncellendi",
+    needTickForViewers: "Görenleri görmek için yeşil rozet alın",
+    noViewersYet: "henüz gören yok"
   },
   en: {
     settingsTitle: "Appearance and settings",
@@ -1232,7 +1425,78 @@ const I18N = {
     cancelBtn: "Cancel",
     okBtn: "Confirm",
     copied: "Copied",
-    codeCopied: "Code copied"
+    codeCopied: "Code copied",
+    tapToChangePhoto: "Tap to change photo",
+    namePh: "Name",
+    bioPh: "About you (bio)",
+    usernameLabel: "Username",
+    codeLabel: "Code",
+    saveBtn: "Save",
+    errorPrefix: "Error",
+    errorLower: "error",
+    backBtn: "Back",
+    voiceCallLabel: "Voice call",
+    videoCallLabel: "Video call",
+    scrollDownLabel: "Down",
+    closeLabel: "Close",
+    attachLabel: "Attach",
+    emojiLabel: "Emoji",
+    sendLabel: "Send",
+    recordingLabel: "Recording…",
+    youLabel: "You",
+    savedMessages: "Saved messages",
+    savedNotesSub: "Notes for yourself",
+    notSentTitle: "Not sent",
+    editedLabel: "edited",
+    messageSingle: "Message",
+    messageDeleted: "Message deleted",
+    playLabel: "Play",
+    locationLabel: "Location",
+    openInMap: "Open in map",
+    savedEmptyText: "Send notes, photos, and anything<br>you want to save here",
+    loadFailedCheckNet: "Failed to load. Check your connection.",
+    editTitle: "Edit",
+    replyPrefix: "Reply",
+    emptyMessageToast: "Message cannot be empty",
+    editFailedToast: "Could not edit",
+    attachPhoto: "Photo",
+    attachCamera: "Camera",
+    stickersLabel: "Stickers",
+    recUnsupported: "Voice recording is not supported on this device",
+    micDenied: "Microphone permission denied",
+    tooShort: "Too short",
+    replyAction: "Reply",
+    copyAction: "Copy",
+    editAction: "Edit",
+    copyFailed: "Could not copy",
+    reactFailed: "Reaction failed",
+    deleteMsgEveryone: "Delete message for everyone?",
+    deleteFailed: "Could not delete",
+    retrySend: "Resend",
+    playFailed: "Playback failed",
+    locUnsupported: "Location is not supported on this device",
+    sendCurrentLoc: "Send your current location?",
+    findingLoc: "Finding location…",
+    locDenied: "Location permission denied",
+    videoMax15mb: "Video must not exceed 15 MB",
+    gifMax3mb: "GIF must not exceed 3 MB",
+    failedToast: "Failed",
+    newStatusTitle: "New status",
+    statusTextPh: "What's on your mind?",
+    publishBtn: "Publish",
+    status24hHint: "Status disappears after 24 hours",
+    charsWord: "characters",
+    captionOptionalPh: "Add caption (optional)",
+    enterTextOrPhoto: "Enter text or choose a photo",
+    adminSearchPh: "Username or code",
+    blockedTag: "BLOCKED",
+    addTickMonth: "+1 mo badge",
+    removeTickBtn: "Remove badge",
+    unblockBtn: "Unblock",
+    blockBtn: "Block",
+    updatedToast: "Updated",
+    needTickForViewers: "Get a green badge to see viewers",
+    noViewersYet: "no viewers yet"
   },
   ru: {
     settingsTitle: "Оформление и настройки",
@@ -1279,7 +1543,78 @@ const I18N = {
     cancelBtn: "Отмена",
     okBtn: "Подтвердить",
     copied: "Скопировано",
-    codeCopied: "Код скопирован"
+    codeCopied: "Код скопирован",
+    tapToChangePhoto: "Нажмите, чтобы сменить фото",
+    namePh: "Имя",
+    bioPh: "О себе (био)",
+    usernameLabel: "Имя пользователя",
+    codeLabel: "Код",
+    saveBtn: "Сохранить",
+    errorPrefix: "Ошибка",
+    errorLower: "ошибка",
+    backBtn: "Назад",
+    voiceCallLabel: "Голосовой звонок",
+    videoCallLabel: "Видеозвонок",
+    scrollDownLabel: "Вниз",
+    closeLabel: "Закрыть",
+    attachLabel: "Прикрепить",
+    emojiLabel: "Эмодзи",
+    sendLabel: "Отправить",
+    recordingLabel: "Запись…",
+    youLabel: "Вы",
+    savedMessages: "Избранное",
+    savedNotesSub: "Заметки для себя",
+    notSentTitle: "Не отправлено",
+    editedLabel: "ред.",
+    messageSingle: "Сообщение",
+    messageDeleted: "Сообщение удалено",
+    playLabel: "Воспроизвести",
+    locationLabel: "Местоположение",
+    openInMap: "Открыть на карте",
+    savedEmptyText: "Отправляйте сюда заметки, фото и всё,<br>что хотите сохранить для себя",
+    loadFailedCheckNet: "Не удалось загрузить. Проверьте интернет.",
+    editTitle: "Редактировать",
+    replyPrefix: "Ответ",
+    emptyMessageToast: "Сообщение не может быть пустым",
+    editFailedToast: "Не удалось изменить",
+    attachPhoto: "Фото",
+    attachCamera: "Камера",
+    stickersLabel: "Стикеры",
+    recUnsupported: "Запись голоса не поддерживается на этом устройстве",
+    micDenied: "Доступ к микрофону запрещён",
+    tooShort: "Слишком коротко",
+    replyAction: "Ответить",
+    copyAction: "Копировать",
+    editAction: "Изменить",
+    copyFailed: "Не удалось скопировать",
+    reactFailed: "Не удалось поставить реакцию",
+    deleteMsgEveryone: "Удалить сообщение для всех?",
+    deleteFailed: "Не удалось удалить",
+    retrySend: "Отправить снова",
+    playFailed: "Не удалось воспроизвести",
+    locUnsupported: "Геолокация не поддерживается на этом устройстве",
+    sendCurrentLoc: "Отправить ваше текущее местоположение?",
+    findingLoc: "Определение местоположения…",
+    locDenied: "Доступ к геолокации запрещён",
+    videoMax15mb: "Видео не должно превышать 15 МБ",
+    gifMax3mb: "GIF не должен превышать 3 МБ",
+    failedToast: "Не удалось",
+    newStatusTitle: "Новый статус",
+    statusTextPh: "О чём вы думаете?",
+    publishBtn: "Опубликовать",
+    status24hHint: "Статус исчезает через 24 часа",
+    charsWord: "символов",
+    captionOptionalPh: "Добавьте подпись (необязательно)",
+    enterTextOrPhoto: "Введите текст или выберите фото",
+    adminSearchPh: "Имя пользователя или код",
+    blockedTag: "ЗАБЛОКИРОВАН",
+    addTickMonth: "+1 мес. значок",
+    removeTickBtn: "Убрать значок",
+    unblockBtn: "Разблокировать",
+    blockBtn: "Заблокировать",
+    updatedToast: "Обновлено",
+    needTickForViewers: "Получите зелёный значок, чтобы видеть просмотры",
+    noViewersYet: "пока никто не смотрел"
   },
   de: {
     settingsTitle: "Darstellung und Einstellungen",
@@ -1326,7 +1661,78 @@ const I18N = {
     cancelBtn: "Abbrechen",
     okBtn: "Bestätigen",
     copied: "Kopiert",
-    codeCopied: "Code kopiert"
+    codeCopied: "Code kopiert",
+    tapToChangePhoto: "Tippen, um Foto zu ändern",
+    namePh: "Name",
+    bioPh: "Über dich (Bio)",
+    usernameLabel: "Benutzername",
+    codeLabel: "Code",
+    saveBtn: "Speichern",
+    errorPrefix: "Fehler",
+    errorLower: "fehler",
+    backBtn: "Zurück",
+    voiceCallLabel: "Sprachanruf",
+    videoCallLabel: "Videoanruf",
+    scrollDownLabel: "Nach unten",
+    closeLabel: "Schließen",
+    attachLabel: "Anhängen",
+    emojiLabel: "Emoji",
+    sendLabel: "Senden",
+    recordingLabel: "Aufnahme…",
+    youLabel: "Du",
+    savedMessages: "Gespeicherte Nachrichten",
+    savedNotesSub: "Notizen für dich selbst",
+    notSentTitle: "Nicht gesendet",
+    editedLabel: "bearbeitet",
+    messageSingle: "Nachricht",
+    messageDeleted: "Nachricht gelöscht",
+    playLabel: "Abspielen",
+    locationLabel: "Standort",
+    openInMap: "In Karte öffnen",
+    savedEmptyText: "Sende hier Notizen, Fotos und alles,<br>was du speichern möchtest",
+    loadFailedCheckNet: "Laden fehlgeschlagen. Internet prüfen.",
+    editTitle: "Bearbeiten",
+    replyPrefix: "Antwort",
+    emptyMessageToast: "Nachricht darf nicht leer sein",
+    editFailedToast: "Bearbeiten fehlgeschlagen",
+    attachPhoto: "Foto",
+    attachCamera: "Kamera",
+    stickersLabel: "Sticker",
+    recUnsupported: "Sprachaufnahme wird auf diesem Gerät nicht unterstützt",
+    micDenied: "Mikrofonzugriff verweigert",
+    tooShort: "Zu kurz",
+    replyAction: "Antworten",
+    copyAction: "Kopieren",
+    editAction: "Bearbeiten",
+    copyFailed: "Kopieren fehlgeschlagen",
+    reactFailed: "Reaktion fehlgeschlagen",
+    deleteMsgEveryone: "Nachricht für alle löschen?",
+    deleteFailed: "Löschen fehlgeschlagen",
+    retrySend: "Erneut senden",
+    playFailed: "Wiedergabe fehlgeschlagen",
+    locUnsupported: "Standort wird auf diesem Gerät nicht unterstützt",
+    sendCurrentLoc: "Aktuellen Standort senden?",
+    findingLoc: "Standort wird gesucht…",
+    locDenied: "Standortzugriff verweigert",
+    videoMax15mb: "Video darf nicht größer als 15 MB sein",
+    gifMax3mb: "GIF darf nicht größer als 3 MB sein",
+    failedToast: "Fehlgeschlagen",
+    newStatusTitle: "Neuer Status",
+    statusTextPh: "Was denkst du gerade?",
+    publishBtn: "Teilen",
+    status24hHint: "Status verschwindet nach 24 Stunden",
+    charsWord: "Zeichen",
+    captionOptionalPh: "Bildunterschrift hinzufügen (optional)",
+    enterTextOrPhoto: "Text eingeben oder Foto wählen",
+    adminSearchPh: "Benutzername oder Code",
+    blockedTag: "GESPERRT",
+    addTickMonth: "+1 Mon. Abzeichen",
+    removeTickBtn: "Abzeichen entfernen",
+    unblockBtn: "Entsperren",
+    blockBtn: "Sperren",
+    updatedToast: "Aktualisiert",
+    needTickForViewers: "Hol dir ein grünes Abzeichen für Besucher",
+    noViewersYet: "noch keine Aufrufe"
   }
 };
 const getLang = () => {
@@ -1355,10 +1761,17 @@ function openSettings() {
     const b = e.target.closest("[data-v]"); if (!b) return;
     const g = b.parentElement.dataset.g;
     store(g, b.dataset.v);
-    if (g === "lang") document.documentElement.lang = b.dataset.v;
+    if (g === "lang") {
+      document.documentElement.lang = b.dataset.v;
+      if (typeof renderNav === "function") renderNav();
+      if (typeof onRoute === "function") onRoute();
+      w.close();
+      openSettings();
+      return;
+    }
     $$("[data-v]", b.parentElement).forEach(x => x.classList.toggle("on", x === b));
     applyPrefs(); buzz(8);
-    if ($("#hd")) $("#hd").innerHTML = V[tab].head();
+    if ($("#hd") && V[tab]?.head) $("#hd").innerHTML = V[tab].head();
   });
 }
 
@@ -1369,35 +1782,35 @@ function callScreen(status, ringing) {
   if (!d) { d = document.createElement("div"); d.className = "call"; d.innerHTML = '<video id="remote" autoplay playsinline></video><video id="local" autoplay playsinline muted hidden></video><div class="cinfo"></div><div class="acts"></div>'; document.body.append(d); }
   const p = call && S.profiles.get(call.peer);
   $(".cinfo", d).innerHTML = `${av(p || {id: call?.peer || "x", name: "?"})}<h2>${esc(p?.name || "")}</h2><p>${esc(status)}</p>`;
-  $(".acts", d).innerHTML = (ringing ? `<button class="yes" id="accept" aria-label="Qəbul et">${ic("phone")}</button>` : "") + `<button id="hang" aria-label="Bitir">${ic("x")}</button>`;
+  $(".acts", d).innerHTML = (ringing ? `<button class="yes" id="accept" aria-label="${t("acceptCallLabel")}">${ic("phone")}</button>` : "") + `<button id="hang" aria-label="${t("hangupCallLabel")}">${ic("x")}</button>`;
   $("#hang", d).onclick = () => endCall(true); if (ringing) $("#accept", d).onclick = acceptCall;
 }
 function endCall(notify, message) {
-  const c = call; call = null; if (!c) return; clearTimeout(c.timer); c.stream?.getTracks().forEach(t => t.stop()); c.pc?.close(); $(".call")?.remove();
+  const c = call; call = null; if (!c) return; clearTimeout(c.timer); c.stream?.getTracks().forEach(tr => tr.stop()); c.pc?.close(); $(".call")?.remove();
   if (notify) api.signal(c.peer, "end", {call: c.id}).catch(() => {}); if (message) toast(message);
 }
 async function connect(c) {
   const stream = await navigator.mediaDevices.getUserMedia({audio: true, video: c.video});
-  if (call !== c) { stream.getTracks().forEach(t => t.stop()); return false; }
+  if (call !== c) { stream.getTracks().forEach(tr => tr.stop()); return false; }
   c.stream = stream; c.pc = new RTCPeerConnection({iceServers: [{urls: "stun:stun.l.google.com:19302"}]});
-  stream.getTracks().forEach(t => c.pc.addTrack(t, stream));
+  stream.getTracks().forEach(tr => c.pc.addTrack(tr, stream));
   if (c.video) { const v = $("#local"); v.srcObject = stream; v.hidden = false; }
   c.pc.ontrack = e => { $("#remote").srcObject = e.streams[0]; };
-  c.pc.onconnectionstatechange = () => { if (call !== c) return; const st = c.pc.connectionState; if (st === "connected") { clearTimeout(c.timer); $(".cinfo p")&&($(".cinfo p").textContent = c.video ? "" : "Danışıq gedir…"); } if (st === "failed") endCall(true, "Bağlantı alınmadı. Başqa internetlə yoxlayın."); };
+  c.pc.onconnectionstatechange = () => { if (call !== c) return; const st = c.pc.connectionState; if (st === "connected") { clearTimeout(c.timer); $(".cinfo p")&&($(".cinfo p").textContent = c.video ? "" : t("inCallLabel")); } if (st === "failed") endCall(true, t("callConnFailed")); };
   return true;
 }
-const gathered = pc => new Promise(res => { if (pc.iceGatheringState === "complete") return res(); const t = setTimeout(res, 3000); pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); res(); } }); });
+const gathered = pc => new Promise(res => { if (pc.iceGatheringState === "complete") return res(); const tm = setTimeout(res, 3000); pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(tm); res(); } }); });
 async function startCall(peer, video) {
   if (call) return; await getP(peer).catch(() => {});
   const c = call = {peer, video, id: Date.now() + "-" + Math.random().toString(36).slice(2)};
-  c.timer = setTimeout(() => { if (call === c) endCall(true, "Cavab verilmədi"); }, 45000); callScreen("Zəng edilir…");
+  c.timer = setTimeout(() => { if (call === c) endCall(true, t("noAnswerCall")); }, 45000); callScreen(t("callingLabel"));
   try { if (!await connect(c)) return; await c.pc.setLocalDescription(await c.pc.createOffer()); await gathered(c.pc); if (call !== c) return; await api.signal(peer, "offer", {call: c.id, video, sdp: c.pc.localDescription.sdp}); }
-  catch (err) { if (call === c) endCall(false, /row-level/.test(err.message) ? "Zəng üçün qarşı tərəf sizi izləməli və ya sizə yazmış olmalıdır" : "Zəng alınmadı: " + err.message); }
+  catch (err) { if (call === c) endCall(false, /row-level/.test(err.message) ? t("callNeedFollowMsg") : `${t("callFailed")}: ` + err.message); }
 }
 async function acceptCall() {
-  const c = call; if (!c) return; callScreen("Qoşulur…");
+  const c = call; if (!c) return; callScreen(t("connectingLabel"));
   try { if (!await connect(c)) return; await c.pc.setRemoteDescription({type: "offer", sdp: c.offer}); await c.pc.setLocalDescription(await c.pc.createAnswer()); await gathered(c.pc); if (call !== c) return; await api.signal(c.peer, "answer", {call: c.id, sdp: c.pc.localDescription.sdp}); }
-  catch (err) { if (call === c) endCall(true, "Zəng alınmadı: " + err.message); }
+  catch (err) { if (call === c) endCall(true, `${t("callFailed")}: ` + err.message); }
 }
 async function onSignal(s) {
   const d = s.data;
@@ -1405,21 +1818,21 @@ async function onSignal(s) {
     if (call) return api.signal(s.sender_id, "end", {call: d.call}).catch(() => {});
     await getP(s.sender_id).catch(() => {});
     const c = call = {peer: s.sender_id, id: d.call, video: !!d.video, offer: d.sdp};
-    c.timer = setTimeout(() => { if (call === c) endCall(false, "Buraxılmış zəng"); }, 45000); callScreen(c.video ? "Video zəng gəlir…" : "Zəng gəlir…", true); buzz([200, 100, 200]); return;
+    c.timer = setTimeout(() => { if (call === c) endCall(false, t("missedCallLabel")); }, 45000); callScreen(c.video ? t("incomingVideoCall") : t("incomingVoiceCall"), true); buzz([200, 100, 200]); return;
   }
   if (!call || call.id !== d.call || call.peer !== s.sender_id) return;
-  if (s.type === "answer") await call.pc.setRemoteDescription({type: "answer", sdp: d.sdp}).catch(() => endCall(true, "Zəng alınmadı"));
-  if (s.type === "end") endCall(false, "Zəng bitdi");
+  if (s.type === "answer") await call.pc.setRemoteDescription({type: "answer", sdp: d.sdp}).catch(() => endCall(true, t("callFailed")));
+  if (s.type === "end") endCall(false, t("callEndedLabel"));
 }
 
 /* ===== Giriş / qeydiyyat ===== */
 let signup = false;
 function showAuth() {
   const a = $("#auth"); a.hidden = false;
-  a.innerHTML = `<div class="hero">${LOGO}</div><h1>Dinogram</h1><p class="center sub" style="margin:4px 0 22px">Yaz, paylaş, bağlan</p>
-    <form id="af">${signup ? '<input class="field" name="name" placeholder="Adınız" required maxlength="40" autocomplete="name"><input class="field" name="username" placeholder="İstifadəçi adı (a-z, 0-9, _)" required pattern="[A-Za-z0-9_]{3,20}" autocapitalize="off" autocomplete="username">' : ""}
-    <input class="field" name="email" type="email" placeholder="Email" required autocomplete="email"><input class="field" name="password" type="password" placeholder="Şifrə (ən az 6 simvol)" required minlength="6" autocomplete="${signup ? "new-password" : "current-password"}">
-    <button class="btn">${signup ? "Qeydiyyatdan keç" : "Daxil ol"}</button></form><button class="btn alt" data-a="authsw">${signup ? "Hesabım var" : "Yeni hesab yarat"}</button>`;
+  a.innerHTML = `<div class="hero">${LOGO}</div><h1>Dinogram</h1><p class="center sub" style="margin:4px 0 22px">${t("authSlogan")}</p>
+    <form id="af">${signup ? `<input class="field" name="name" placeholder="${t("yourNamePh")}" required maxlength="40" autocomplete="name"><input class="field" name="username" placeholder="${t("usernamePh")}" required pattern="[A-Za-z0-9_]{3,20}" autocapitalize="off" autocomplete="username">` : ""}
+    <input class="field" name="email" type="email" placeholder="${t("emailPh")}" required autocomplete="email"><input class="field" name="password" type="password" placeholder="${t("passwordPh")}" required minlength="6" autocomplete="${signup ? "new-password" : "current-password"}">
+    <button class="btn">${signup ? t("signUpBtn") : t("signInBtn")}</button></form><button class="btn alt" data-a="authsw">${signup ? t("haveAccountBtn") : t("createAccountBtn")}</button>`;
 }
 
 /* ===== Ümumi hadisələr ===== */
@@ -1429,24 +1842,24 @@ document.addEventListener("click", async e => {
   const {a, id, on} = b.dataset;
   try {
     if (a === "back") { if (stack.length > 1 || history.length > 1) history.back(); else location.hash = tab; }
-    if (a === "theme") { store("theme", root.dataset.theme === "dark" ? "light" : "dark"); applyPrefs(); $("#hd").innerHTML = V[tab].head(); }
+    if (a === "theme") { store("theme", root.dataset.theme === "dark" ? "light" : "dark"); applyPrefs(); if ($("#hd") && V[tab]?.head) $("#hd").innerHTML = V[tab].head(); }
     if (a === "authsw") { signup = !signup; showAuth(); }
-    if (a === "copy") { try { await navigator.clipboard.writeText(id); toast("Kod kopyalandı"); } catch (er) { toast(id); } }
+    if (a === "copy") { try { await navigator.clipboard.writeText(id); toast(t("codeCopied")); } catch (er) { toast(id); } }
     if (a === "logout") { endCall(true); await api.signOut(); if (!api.demo) location.reload(); }
     if (a === "view") openStatus(id);
     if (a === "settings") openSettings();
     if (a === "call") startCall(id, on === "1");
-    if (a === "pay") { const t = encodeURIComponent(`Salam! Dinogram yaşıl tik (${PRICE}/ay) almaq istəyirəm. İstifadəçi adım: @${S.me.username}, hesab kodum: ${S.me.code}`); location.href = id === "wa" ? `https://wa.me/${WHATSAPP}?text=${t}` : `https://t.me/${TELEGRAM}?text=${t}`; }
-  } catch (err) { toast("Xəta: " + err.message); }
+    if (a === "pay") { const msgText = encodeURIComponent(t("payBadgeMsg").replace("{price}", PRICE).replace("{username}", S.me.username).replace("{code}", S.me.code)); location.href = id === "wa" ? `https://wa.me/${WHATSAPP}?text=${msgText}` : `https://t.me/${TELEGRAM}?text=${msgText}`; }
+  } catch (err) { toast(`${t("errorPrefix")}: ` + err.message); }
 });
 document.addEventListener("submit", async e => {
   if (e.target.id !== "af") return; e.preventDefault();
   const v = Object.fromEntries(new FormData(e.target)), btn = $(".btn", e.target); btn.disabled = true;
   try { if (signup) await api.signUp(v.email, v.password, v.username.toLowerCase(), v.name.trim()); else await api.signIn(v.email, v.password); await start(); }
-  catch (err) { toast("Xəta: " + (err.message || err)); btn.disabled = false; }
+  catch (err) { toast(`${t("errorPrefix")}: ` + (err.message || err)); btn.disabled = false; }
 });
 window.addEventListener("hashchange", () => onRoute());
-window.addEventListener("online", () => { $("#net").hidden = true; toast("İnternet bərpa olundu"); loadChats(); });
+window.addEventListener("online", () => { $("#net").hidden = true; toast(t("netRestoredToast")); loadChats(); });
 window.addEventListener("offline", () => { $("#net").hidden = false; });
 document.addEventListener("visibilitychange", () => { if (document.hidden || !S.me) return; api.touch().catch(() => {}); loadChats(); loadStatuses(); S.openChat?.markRead(); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", applyPrefs);
@@ -1456,7 +1869,7 @@ async function start() {
   applyPrefs(); const id = await api.session();
   if (!id) { showAuth(); return; }
   S.me = cacheP(await api.profile(id)); $("#auth").hidden = true; $("#auth").innerHTML = "";
-  if (S.me.is_blocked) { toast("Hesabınız bloklanıb"); }
+  if (S.me.is_blocked) { toast(t("accountBlockedToast")); }
   if (!started) {
     started = true; api.listen(handlers); api.touch().catch(() => {});
     setInterval(() => { if (!document.hidden) api.touch().catch(() => {}); }, 60000);
@@ -1465,7 +1878,7 @@ async function start() {
   if (!location.hash) location.hash = "chats"; $("#net").hidden = navigator.onLine !== false;
   onRoute();
 }
-start().catch(e => { console.error(e); toast("Serverə qoşulmaq alınmadı: " + e.message); });
+start().catch(e => { console.error(e); toast(`${t("serverConnectFailed")}: ` + e.message); });
 </script>
 </body>
 </html>
