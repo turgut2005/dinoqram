@@ -518,78 +518,49 @@ async function hydrate(r) {
   els.forEach(e => { const u = urlMap.get(e.dataset.path); if (u) { e.dataset.ok = 1; e.src = u; } });
 }
 
-/* ===== Naviqasiya ===== */
-const TABS = [["chats", "Söhbətlər"], ["search", "Axtar"], ["premium", "Yaşıl tik"], ["me", "Profil"]];
-let tab = "chats", stack = [];
-const go = r => { if (location.hash.slice(1) === r) onRoute(); else location.hash = r; };
-const totalUnread = () => (S.chats || []).reduce((a, c) => a + (c.id === S.me.id ? 0 : c.unread), 0);
-function renderNav() {
-  const u = S.me ? totalUnread() : 0;
-  $("#nav").innerHTML = TABS.map(([k, t]) => `<button class="${tab === k ? "on" : ""}" data-go="${k}" aria-label="${t}">${ic(k)}${t}${k === "chats" && u ? `<span class="nb">${u > 99 ? "99+" : u}</span>` : ""}</button>`).join("");
-  document.title = (u ? `(${u}) ` : "") + "Dinogram";
-}
-function showTab(n) {
-  const changed = tab !== n; tab = n; renderNav();
-  const v = V[n], m = $("#tabmain"); $("#hd").innerHTML = v.head();
-  if (changed || !m.dataset.t || m.dataset.t !== n) { m.dataset.t = n; m.innerHTML = ""; m.classList.remove("fadein"); void m.offsetWidth; m.classList.add("fadein"); }
-  v.draw(m); v.refresh && v.refresh();
-}
-function onRoute() {
-  if (!S.me) return;
-  const h = location.hash.slice(1) || "chats", [name, arg] = h.split("/");
-  if (TABS.some(t => t[0] === name)) { closeTo(0); showTab(name); return; }
-  if (name === "user" && arg === S.me.id) { location.replace("#me"); return; }
-  const i = stack.findIndex(p => p.route === h); if (i >= 0) { closeTo(i + 1); return; }
-  const f = PAGES[name]; if (!f) { location.replace("#chats"); return; }
-  const pg = f(arg); pg.route = h; pg.el.classList.add("enter"); $("#pages").append(pg.el); stack.push(pg);
-  setTimeout(() => pg.el.classList.remove("enter"), 320); pg.mount && pg.mount();
-}
-function closeTo(n) { while (stack.length > n) { const p = stack.pop(); p.destroy && p.destroy(); p.el.classList.add("leave"); setTimeout(() => p.el.remove(), 260); } }
-const mkPage = (cls = "") => { const el = document.createElement("section"); el.className = "page " + cls; return el; };
-const phd = (title, right = "") => `<header class="phd"><button class="hb" data-a="back" aria-label="Geri">${ic("back")}</button><h1>${title}</h1>${right}</header>`;
-
 /* ===== Tab görünüşləri ===== */
 const seenSet = () => { try { return new Set(JSON.parse(store("seen") || "[]")); } catch (e) { return new Set(); } };
-const themeBtn = () => `<button class="hb" data-a="theme" aria-label="Mövzu">${ic(root.dataset.theme === "dark" ? "sun" : "moon")}</button>`;
+const themeBtn = () => `<button class="hb" data-a="theme" aria-label="${t("theme")}">${ic(root.dataset.theme === "dark" ? "sun" : "moon")}</button>`;
 const V = {
   chats: {
     head: () => `<h1><span class="lg">${LOGO}</span>Dinogram</h1>${themeBtn()}`,
     draw(m) {
-      if (!$("#clist", m)) { m.innerHTML = `<div id="stories" class="stories"></div><div class="sbar">${ic("search")}<input id="cq" placeholder="Söhbətlərdə axtar" autocomplete="off"></div><div id="clist"></div>`; $("#cq", m).addEventListener("input", () => V.chats.list()); }
+      if (!$("#clist", m)) { m.innerHTML = `<div id="stories" class="stories"></div><div class="sbar">${ic("search")}<input id="cq" placeholder="${t("searchInChatsPh")}" autocomplete="off"></div><div id="clist"></div>`; $("#cq", m).addEventListener("input", () => V.chats.list()); }
       V.chats.stories(); V.chats.list();
     },
     stories() {
       const box = $("#stories"); if (!box) return; const seen = seenSet(), g = new Map();
       (S.statuses || []).forEach(s => { if (!g.has(s.user_id)) g.set(s.user_id, []); g.get(s.user_id).push(s); });
       const ids = [...g.keys()].sort((a, b) => (a === S.me.id ? -1 : b === S.me.id ? 1 : 0));
-      box.innerHTML = `<button class="story" data-go="newstatus"><div class="ring add">${ic("plus")}</div><div>Status</div></button>` + ids.map(id => { const l = g.get(id), all = l.every(s => seen.has(s.id)); return `<button class="story" data-a="view" data-id="${esc(id)}"><div class="ring ${all && id !== S.me.id ? "seen" : ""}">${av(l[0].user)}</div><div>${id === S.me.id ? "Mənim" : esc(l[0].user.name)}</div></button>`; }).join("");
+      box.innerHTML = `<button class="story" data-go="newstatus"><div class="ring add">${ic("plus")}</div><div>${t("tabStatus")}</div></button>` + ids.map(id => { const l = g.get(id), all = l.every(s => seen.has(s.id)); return `<button class="story" data-a="view" data-id="${esc(id)}"><div class="ring ${all && id !== S.me.id ? "seen" : ""}">${av(l[0].user)}</div><div>${id === S.me.id ? t("myStatusLabel") : esc(l[0].user.name)}</div></button>`; }).join("");
     },
     list() {
       const box = $("#clist"); if (!box) return; const q = ($("#cq")?.value || "").trim().toLowerCase();
       if (S.chats === null) { box.innerHTML = Array.from({length: 7}, () => `<div class="srow"><div class="skel c"></div><div class="grow"><div class="skel l" style="width:45%"></div><div class="skel l" style="width:80%"></div></div></div>`).join(""); return; }
       const saved = S.chats.find(c => c.id === S.me.id);
-      let h = (!q || "saxlanmış mesajlar".includes(q)) ? `<button class="row" data-go="chat/${esc(S.me.id)}"><span class="av" style="background:linear-gradient(135deg,var(--g),var(--g2))">${ic("bookmark")}</span><div class="grow"><div class="rt"><span class="name">Saxlanmış mesajlar</span><span class="when">${saved ? listTime(saved.last.created_at) : ""}</span></div><div class="rb"><span class="sub">${saved ? esc(snip(saved.last)) : "Özünüz üçün qeydlər"}</span></div></div></button>` : "";
+      const savedTitle = t("savedMessages");
+      let h = (!q || savedTitle.toLowerCase().includes(q) || "saxlanmış mesajlar".includes(q)) ? `<button class="row" data-go="chat/${esc(S.me.id)}"><span class="av" style="background:linear-gradient(135deg,var(--g),var(--g2))">${ic("bookmark")}</span><div class="grow"><div class="rt"><span class="name">${savedTitle}</span><span class="when">${saved ? listTime(saved.last.created_at) : ""}</span></div><div class="rb"><span class="sub">${saved ? esc(snip(saved.last)) : t("savedNotesSub")}</span></div></div></button>` : "";
       const rows = S.chats.filter(c => c.id !== S.me.id && (!q || (c.user.name + " " + c.user.username).toLowerCase().includes(q))).sort((a, b) => new Date(b.last.created_at) - new Date(a.last.created_at));
-      h += rows.map(c => { const mine = c.last.sender_id === S.me.id; return `<button class="row" data-go="chat/${esc(c.id)}">${avw(c.user)}<div class="grow"><div class="rt"><span class="name">${esc(c.user.name || c.user.username)}${tick(c.user)}</span><span class="when">${listTime(c.last.created_at)}</span></div><div class="rb"><span class="sub">${mine ? '<span class="you">Siz: </span>' : ""}${esc(snip(c.last))}</span>${c.unread ? `<span class="badge">${c.unread}</span>` : ""}</div></div></button>`; }).join("");
-      if (!rows.length) h += `<div class="empty"><div class="eb">💬</div>${q ? "Heç nə tapılmadı" : "Hələ söhbət yoxdur.<br>«Axtar» bölməsindən dost tapın 💚"}</div>`;
+      h += rows.map(c => { const mine = c.last.sender_id === S.me.id; return `<button class="row" data-go="chat/${esc(c.id)}">${avw(c.user)}<div class="grow"><div class="rt"><span class="name">${esc(c.user.name || c.user.username)}${tick(c.user)}</span><span class="when">${listTime(c.last.created_at)}</span></div><div class="rb"><span class="sub">${mine ? `<span class="you">${t("youLabel")}: </span>` : ""}${esc(snip(c.last))}</span>${c.unread ? `<span class="badge">${c.unread}</span>` : ""}</div></div></button>`; }).join("");
+      if (!rows.length) h += `<div class="empty"><div class="eb">💬</div>${q ? t("nothingFound") : t("noChatsFindFriend")}</div>`;
       box.innerHTML = h;
     },
     refresh() { loadChats(); loadStatuses(); }
   },
-search: {
-    head: () => `<h1>Axtar</h1>${themeBtn()}`,
+  search: {
+    head: () => `<h1>${t("search")}</h1>${themeBtn()}`,
     draw(m) {
       if (!$("#res", m)) {
-        m.innerHTML = `<div class="sbar" style="margin-top:12px">${ic("search")}<input id="q" placeholder="Dəqiq @istifadəçi adını yazın" autocomplete="off"></div><div id="res"></div>`;
-        let t, tok = 0;
+        m.innerHTML = `<div class="sbar" style="margin-top:12px">${ic("search")}<input id="q" placeholder="${t("searchPh")}" autocomplete="off"></div><div id="res"></div>`;
+        let debT, tok = 0;
         $("#q", m).addEventListener("input", e => {
-          clearTimeout(t);
+          clearTimeout(debT);
           const v = e.target.value.trim().replace(/^@/, "").toLowerCase();
           if (!v) { tok++; V.search.res([], ""); return; }
-          t = setTimeout(async () => {
+          debT = setTimeout(async () => {
             const k = ++tok;
             try { const r = await api.search(v); if (k !== tok) return; r.forEach(cacheP); V.search.res(r, v); }
-            catch (er) { toast("Xəta: " + er.message); }
+            catch (er) { toast(`${t("errorPrefix")}: ` + er.message); }
           }, 250);
         });
       }
@@ -598,36 +569,38 @@ search: {
     },
     res(list, q) {
       const b = $("#res"); if (!b) return;
-      if (!q) { b.innerHTML = `<div class="empty"><div class="eb">🔎</div>İstifadəçini tapmaq üçün dəqiq istifadəçi adını yazın</div>`; return; }
+      if (!q) { b.innerHTML = `<div class="empty"><div class="eb">🔎</div>${t("searchHint")}</div>`; return; }
       if (!list) { b.innerHTML = Array.from({length: 3}, () => `<div class="srow"><div class="skel c"></div><div class="grow"><div class="skel l" style="width:40%"></div><div class="skel l" style="width:65%"></div></div></div>`).join(""); return; }
-      b.innerHTML = list.map(u => `<button class="row" data-go="user/${esc(u.id)}">${avw(u)}<div class="grow"><div class="name">${esc(u.name || u.username)}${tick(u)}</div><div class="sub">@${esc(u.username)} · ${esc(u.code)}</div></div></button>`).join("") || `<div class="empty"><div class="eb">🔍</div>Bu istifadəçi adı ilə hesab tapılmadı</div>`;
+      b.innerHTML = list.map(u => `<button class="row" data-go="user/${esc(u.id)}">${avw(u)}<div class="grow"><div class="name">${esc(u.name || u.username)}${tick(u)}</div><div class="sub">@${esc(u.username)} · ${esc(u.code)}</div></div></button>`).join("") || `<div class="empty"><div class="eb">🔍</div>${t("searchEmpty")}</div>`;
     },
     refresh() {}
   },
   premium: {
-    head: () => `<h1>Yaşıl tik</h1>${themeBtn()}`,
+    head: () => `<h1>${t("greenTickTab")}</h1>${themeBtn()}`,
     draw(m) {
-      m.innerHTML = `<div class="pad"><div class="card center"><div style="transform:scale(3);margin:24px;display:inline-block;animation:float 3s infinite">${TICK}</div><h2>Dinogram Premium</h2><h1 style="color:var(--g);margin:6px;font-size:36px">${PRICE} <span class="sub">/ ay</span></h1>
-        <div style="text-align:left;line-height:2.1">✅ Adınızın yanında yaşıl tik<br>✅ Axtarışda yuxarıda görünmək<br>✅ Statusa kimin baxdığını görmək<br>✅ Daha uzun status (700 simvol)</div></div>
-        ${verified(S.me) ? `<p class="center" style="margin-bottom:12px">Abunəliyiniz ${new Date(S.me.verified_until).toLocaleDateString("az")} tarixinədək aktivdir 💚</p>` : ""}
-        <p class="center sub" style="margin-bottom:10px">Ödəniş üsulunu seçin:</p>
-        <button class="btn" data-a="pay" data-id="wa">WhatsApp ilə davam et</button><button class="btn alt" data-a="pay" data-id="tg">Telegram ilə davam et</button>
-        <p class="center sub">Ödəniş təsdiqlənəndən sonra tik hesabınıza əlavə olunur.</p></div>`;
+      const localeMap = {az: "az-AZ", uz: "uz-UZ", tr: "tr-TR", en: "en-US", ru: "ru-RU", de: "de-DE"};
+      const dtStr = S.me.verified_until ? new Date(S.me.verified_until).toLocaleDateString(localeMap[getLang()] || "az-AZ") : "";
+      m.innerHTML = `<div class="pad"><div class="card center"><div style="transform:scale(3);margin:24px;display:inline-block;animation:float 3s infinite">${TICK}</div><h2>Dinogram Premium</h2><h1 style="color:var(--g);margin:6px;font-size:36px">${PRICE} <span class="sub">/ ${t("perMonthWord")}</span></h1>
+        <div style="text-align:left;line-height:2.1">✅ ${t("premFeat1")}<br>✅ ${t("premFeat2")}<br>✅ ${t("premFeat3")}<br>✅ ${t("premFeat4")}</div></div>
+        ${verified(S.me) ? `<p class="center" style="margin-bottom:12px">${t("subActiveUntil").replace("{date}", dtStr)} 💚</p>` : ""}
+        <p class="center sub" style="margin-bottom:10px">${t("choosePayMethod")}</p>
+        <button class="btn" data-a="pay" data-id="wa">${t("continueWithWa")}</button><button class="btn alt" data-a="pay" data-id="tg">${t("continueWithTg")}</button>
+        <p class="center sub">${t("payConfirmHint")}</p></div>`;
     },
     async refresh() { try { const p = cacheP(await api.profile(S.me.id)); if (p.verified_until !== S.me.verified_until) { S.me = p; if (tab === "premium") V.premium.draw($("#tabmain")); } else S.me = p; } catch (e) {} }
   },
   me: {
-    head: () => `<h1>Profil</h1><button class="hb" data-a="settings" aria-label="Ayarlar">${ic("set")}</button>${themeBtn()}`,
+    head: () => `<h1>${t("profile")}</h1><button class="hb" data-a="settings" aria-label="${t("settingsShort")}">${ic("set")}</button>${themeBtn()}`,
     draw(m) {
       const f = S.follow.get(S.me.id) || {followers: 0, following: 0};
-      m.innerHTML = profBody(S.me, f) + `<div class="pad"><button class="btn" data-go="edit">${ic("edit")}Profili redaktə et</button>${S.me.is_admin ? `<button class="btn alt" data-go="admin">Admin paneli</button>` : ""}<button class="btn alt" data-a="settings">${ic("set")}Görünüş və ayarlar</button><button class="btn alt" data-a="logout">Çıxış</button></div>`;
+      m.innerHTML = profBody(S.me, f) + `<div class="pad"><button class="btn" data-go="edit">${ic("edit")}${t("editProfile")}</button>${S.me.is_admin ? `<button class="btn alt" data-go="admin">${t("adminPanel")}</button>` : ""}<button class="btn alt" data-a="settings">${ic("set")}${t("settingsTitle")}</button><button class="btn alt" data-a="logout">${t("logout")}</button></div>`;
     },
     async refresh() { try { const [p, f] = await Promise.all([api.profile(S.me.id), api.followInfo(S.me.id)]); S.me = cacheP(p); S.follow.set(S.me.id, f); if (tab === "me") V.me.draw($("#tabmain")); } catch (e) {} }
   }
 };
 function profBody(u, f) {
-  return `<div class="prof"><div class="cover"></div><div class="top">${av(u, "xl")}<h2>${esc(u.name)}${tick(u)}</h2><div class="sub">@${esc(u.username)}</div><button class="chip" data-a="copy" data-id="${esc(u.code)}">Hesab kodu: ${esc(u.code)} ${ic("copy")}</button>
-    ${u.bio ? `<p style="margin-top:12px;white-space:pre-wrap">${esc(u.bio)}</p>` : ""}<div class="stats"><div><b>${f.followers}</b><span>izləyici</span></div><div><b>${f.following}</b><span>izləyir</span></div></div></div></div>`;
+  return `<div class="prof"><div class="cover"></div><div class="top">${av(u, "xl")}<h2>${esc(u.name)}${tick(u)}</h2><div class="sub">@${esc(u.username)}</div><button class="chip" data-a="copy" data-id="${esc(u.code)}">${t("accountCodeLabel")}: ${esc(u.code)} ${ic("copy")}</button>
+    ${u.bio ? `<p style="margin-top:12px;white-space:pre-wrap">${esc(u.bio)}</p>` : ""}<div class="stats"><div><b>${f.followers}</b><span>${t("followers")}</span></div><div><b>${f.following}</b><span>${t("following")}</span></div></div></div></div>`;
 }
 
 /* ===== Yüklənmə və keş ===== */
