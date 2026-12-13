@@ -709,7 +709,71 @@ const handlers = {
   remove(old) { S.openChat?.onDelete(old.id); refreshChatsSoon(); },
   signal(s) { onSignal(s); }
 };
+const MAX_REEL_BYTES = 15 * 1024 * 1024; // 15 MB
+const reelMonthLimit = u => (hasBlue(u) ? 30 : 15);
 
+function myMonthReelsCount() {
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth();
+  return (S.reels || []).filter(r => {
+    if (r.user_id !== S.me?.id) return false;
+    const d = new Date(r.created_at);
+    return d.getFullYear() === y && d.getMonth() === m;
+  }).length;
+}
+
+async function loadReels() {
+  try {
+    if (!db) { S.reels = []; return; }
+    const { data, error } = await db.from("reels").select("*").order("created_at", { ascending: false }).limit(60);
+    if (error) throw error;
+    S.reels = data || [];
+    for (const r of S.reels) {
+      if (!S.profiles.has(r.user_id)) {
+        try { await getP(r.user_id); } catch (e) {}
+      }
+    }
+  } catch (e) {
+    console.error("Reels yüklənmədi:", e);
+    if (!S.reels) S.reels = [];
+  }
+}
+
+function pickReelFile() {
+  const used = myMonthReelsCount();
+  const limit = reelMonthLimit(S.me);
+  if (used >= limit) {
+    toast(`Aylıq ${limit} Reels limitiniz dolub. 30 video üçün 5$-lıq Mavi Tik alın.`);
+    return;
+  }
+
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "video/*";
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("video/")) return toast("Yalnız video fayllar seçilə bilər");
+    if (file.size > MAX_REEL_BYTES) return toast("Yalnız 15 MB-a qədər videolar yüklənə bilər");
+
+    const caption = prompt("Reels başlığı (istəyə bağlı):") || "";
+    try {
+      toast("Reels yüklənir...");
+      const ext = (file.name.split(".").pop() || "mp4").toLowerCase();
+      const path = `${S.me.id}/${Date.now()}.${ext}`;
+      const up = await db.storage.from("reels").upload(path, file, { contentType: file.type, upsert: false });
+      if (up.error) throw up.error;
+      const ins = await db.from("reels").insert({ user_id: S.me.id, video_path: path, caption: caption.trim() }).select("*").single();
+      if (ins.error) throw ins.error;
+      S.reels = [ins.data, ...(S.reels || [])];
+      toast("Reels paylaşıldı ✅");
+      if (typeof renderReelsList === "function") renderReelsList();
+    } catch (er) {
+      toast("Yükləmə xətası: " + er.message);
+    }
+  };
+  input.click();
+}
 /* ===== Söhbət səhifəsi ===== */
 function chatPage(peerId) {
   const meId = S.me.id, self = peerId === meId;
