@@ -534,7 +534,7 @@ async function hydrate(r) {
 }
 
 /* ===== Naviqasiya ===== */
-const TABS = [["chats", "Söhbətlər"], ["search", "Axtar"], ["premium", "Yaşıl tik"], ["me", "Profil"]];
+const TABS = [["chats", "Söhbətlər"], ["reels", "Reels"], ["search", "Axtar"], ["premium", "Yaşıl tik"], ["me", "Profil"]];
 let tab = "chats", stack = [];
 const go = r => { if (location.hash.slice(1) === r) onRoute(); else location.hash = r; };
 const totalUnread = () => (S.chats || []).reduce((a, c) => a + (c.id === S.me.id ? 0 : c.unread), 0);
@@ -591,6 +591,22 @@ const V = {
       box.innerHTML = h;
     },
     refresh() { loadChats(); loadStatuses(); }
+  },
+  reels: {
+    head: () => `<h1>Reels</h1><button class="hb" data-a="uploadReel" aria-label="Reels yüklə">${ic("plus")}</button>${themeBtn()}`,
+    draw(m) {
+      const used = typeof myMonthReelsCount === "function" ? myMonthReelsCount() : 0;
+      const lim = typeof reelMonthLimit === "function" ? reelMonthLimit(S.me) : (hasBlue(S.me) ? 30 : 15);
+      m.innerHTML = `<div style="padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--bd)">
+        <span class="sub">Bu ay: <b>${used} / ${lim}</b> Reels ${hasBlue(S.me) ? "🔵" : ""}</span>
+        <button class="btn" style="width:auto;padding:7px 14px;margin:0" data-a="uploadReel">+ Reels yüklə (max 15 MB)</button>
+      </div>
+      <div id="reelsFeed" style="height:calc(100% - 54px);overflow-y:auto;scroll-snap-type:y mandatory;background:#000"></div>`;
+      if (typeof renderReelsList === "function") renderReelsList();
+    },
+    refresh() {
+      if (typeof loadReels === "function") loadReels().then(() => { if (tab === "reels" && typeof renderReelsList === "function") renderReelsList(); });
+    }
   },
   search: {
     head: () => `<h1>Axtar</h1>${themeBtn()}`,
