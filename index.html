@@ -608,7 +608,7 @@ const V = {
       if (typeof loadReels === "function") loadReels().then(() => { if (tab === "reels" && typeof renderReelsList === "function") renderReelsList(); });
     }
   },
- search: {
+search: {
     head: () => `<h1>Axtar</h1>${themeBtn()}`,
     draw(m) {
       if (!$("#res", m)) {
@@ -617,23 +617,32 @@ const V = {
         $("#q", m).addEventListener("input", e => {
           clearTimeout(t);
           const v = e.target.value.trim().replace(/^@/, "").toLowerCase();
+          if (!v) {
+            tok++;
+            V.search.res([], "");
+            return;
+          }
           t = setTimeout(async () => {
             const k = ++tok;
             try {
               const r = await api.search(v);
               if (k !== tok) return;
               r.forEach(cacheP);
-              if (!v) S.recent = r;
               V.search.res(r, v);
             } catch (er) { toast("Xəta: " + er.message); }
           }, 250);
         });
       }
-      V.search.res(S.recent, "");
-      V.search.refresh();
+      const curQ = ($("#q", m)?.value || "").trim().replace(/^@/, "").toLowerCase();
+      V.search.res(curQ ? S.recent : [], curQ);
+      if (curQ) V.search.refresh();
     },
     res(list, q) {
       const b = $("#res"); if (!b) return;
+      if (!q) {
+        b.innerHTML = `<div class="empty"><div class="eb">🔍</div>Axtarmaq üçün ad, @istifadəçi adı və ya hesab kodu yazın</div>`;
+        return;
+      }
       if (!list) {
         b.innerHTML = Array.from({length: 5}, () => `<div class="srow"><div class="skel c"></div><div class="grow"><div class="skel l" style="width:40%"></div><div class="skel l" style="width:65%"></div></div></div>`).join("");
         return;
@@ -642,10 +651,15 @@ const V = {
     },
     async refresh() {
       const q = ($("#q")?.value || "").trim().replace(/^@/, "").toLowerCase();
+      if (!q) {
+        S.recent = [];
+        if (tab === "search") V.search.res([], "");
+        return;
+      }
       try {
         const r = await api.search(q);
         r.forEach(cacheP);
-        if (!q) S.recent = r;
+        S.recent = r;
         if (tab === "search") V.search.res(r, q);
       } catch (e) {}
     }
