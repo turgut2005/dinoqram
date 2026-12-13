@@ -426,7 +426,11 @@ function liveApi() {
     async pushTest() { const r = await db.functions.invoke("push", {body: {action: "test"}}); if (r.error) throw new Error("Bildiriş funksiyası işləmir"); return r.data; },
     notify,
     async profile(id) { return ok(await db.from("profiles").select("*").eq("id", id).single()); },
-    async search(q) { q = clean(q); return ok(await db.from("profiles").select("*").neq("id", uid).or(`username.ilike.%${q}%,name.ilike.%${q}%,code.ilike.%${q}%`).order("verified_until", {ascending: false, nullsFirst: false}).limit(40)); },
+    async search(q) {
+      q = clean(String(q || "")).trim();
+      if (!q) return [];
+      return ok(await db.from("profiles").select("*").neq("id", uid).or(`username.ilike.%${q}%,name.ilike.%${q}%,code.ilike.%${q}%`).order("verified_until", {ascending: false, nullsFirst: false}).limit(40));
+    },
     async follow(id, on) { ok(on ? await db.from("follows").insert({follower_id: uid, following_id: id}) : await db.from("follows").delete().eq("follower_id", uid).eq("following_id", id)); },
     async followInfo(id) {
       const c = async col => (await db.from("follows").select("*", {count: "exact", head: true}).eq(col, id)).count || 0;
