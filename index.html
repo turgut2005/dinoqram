@@ -428,11 +428,8 @@ function liveApi() {
     async profile(id) { return ok(await db.from("profiles").select("*").eq("id", id).single()); },
     async search(q) {
       q = clean(String(q || "")).trim();
-      let query = db.from("profiles").select("*").neq("id", uid);
-      if (q) {
-        query = query.or(`username.ilike.%${q}%,name.ilike.%${q}%,code.ilike.%${q}%`);
-      }
-      return ok(await query.order("verified_until", {ascending: false, nullsFirst: false}).limit(40));
+      if (!q) return [];
+      return ok(await db.from("profiles").select("*").neq("id", uid).or(`username.ilike.%${q}%,name.ilike.%${q}%,code.ilike.%${q}%`).order("verified_until", {ascending: false, nullsFirst: false}).limit(40));
     },
     async follow(id, on) { ok(on ? await db.from("follows").insert({follower_id: uid, following_id: id}) : await db.from("follows").delete().eq("follower_id", uid).eq("following_id", id)); },
     async followInfo(id) {
